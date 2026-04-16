@@ -1,0 +1,366 @@
+# Phase 2: Instrument — Generate Audit Script
+
+## Purpose
+
+Transform the expectations in `EXPECTATIONS.md` into an executable audit script
+that measures each expectation, computes a weighted score, enforces the CRITICAL
+blocker rule, and produces a markdown report. The script must be self-testing,
+tamper-aware, and handle missing infrastructure gracefully.
+
+## Inputs
+
+- `{audit_dir}/EXPECTATIONS.md` (output of Phase 1)
+- `references/scoring-formula.md` (weight table, grade bands, CRITICAL blocker rule)
+- `references/report-templates.md` (audit report format)
+- `references/project-type-profiles.md` (measurement primitives per type)
+
+## Steps
+
+### Step 1: Inventory Expectations
+
+Read `EXPECTATIONS.md` and build an internal registry:
+
+```
+For each expectation:
+  - E-ID
+  - Expectation text
+  - Measurement command/query
+  - Threshold (PASS/WARN/FAIL criteria)
+  - Severity (CRITICAL/HIGH/MEDIUM/LOW)
+  - Condition (if present)
+  - Metric Type (snapshot/incremental/cumulative)
+  - Deep Dive Metadata (for reference, not used in audit script directly)
+```
+
+Count:
+- `N_total`: Total expectations
+- `N_scorable`: Expectations excluding INFO-only items
+- `N_critical`: Expectations with Severity = CRITICAL
+
+### Step 2: Select Measurement Primitives
+
+Based on the project type recorded in `EXPECTATIONS.md` header, select the
+appropriate tooling. Load the relevant profile from `references/project-type-profiles.md`.
+
+| Project Type | Primary Tools | DB Access | HTTP Access | File Access |
+|-------------|---------------|-----------|-------------|-------------|
+| backend-service | curl, jq, pgrep, docker | sqlite3/psql/mysql | curl -sf | grep, wc, stat |
+| frontend-app | node, npx | N/A | N/A (or localhost dev server) | find, stat, jq |
+| cli-tool | direct invocation | N/A | N/A | grep, diff, wc |
+| sdk-library | node/tsc, test runner | N/A | N/A | find, jq, wc |
+| data-pipeline | sql client, scheduler API | psql/mysql/bq | curl (APIs) | find, wc, stat |
+
+Verify each required tool is available on the system. If a tool is missing,
+note it as a prerequisite in the script header.
+
+### Step 3: Generate Audit Script Structure
+
+Create `{audit_dir}/audit.sh` (or equivalent for the project type) with this structure:
+
+```bash
+#!/usr/bin/env zsh
+# ============================================================
+# Product Goal-Based Audit Script
+# Generated: {YYYY-MM-DD HH:MM:SS}
+# Project: {project_name}
+# Type: {project_type}
+# Expectations: {N_total} total, {N_scorable} scorable, {N_critical} CRITICAL
+# Coverage: {N_implemented}/{N_total} ({percentage}%)
+# EXPECTATIONS_HASH: sha256:{hash_of_expectations_md}
+# SCRIPT_HASH: sha256:{hash_of_this_script_excluding_hash_line}
+# ============================================================
+set -euo pipefail
+
+# --- Section 1: Configuration ---
+AUDIT_DIR="$(cd "$(dirname "$0")" && pwd)"
+EXPECTATIONS_FILE="$AUDIT_DIR/EXPECTATIONS.md"
+REPORT_DIR="$AUDIT_DIR/reports"
+REPORT_FILE="$REPORT_DIR/audit-$(date +%Y-%m-%d).md"
+DRY_RUN=false
+EXPECTED_HASH="{sha256_hash}"
+
+# Parse arguments
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run) DRY_RUN=true; shift ;;
+    --report-dir) REPORT_DIR="$2"; shift 2 ;;
+    *) echo "Unknown argument: $1" >&2; exit 1 ;;
+  esac
+done
+
+# Project-specific config
+# {DB connection strings, URLs, paths — parameterized, not hardcoded}
+
+# --- Section 2: Helper Functions ---
+# log_result E_ID SEVERITY RESULT SCORE DETAIL
+# sql "query" — execute SQL and return result
+# http_check URL EXPECTED_STATUS — curl and compare
+# pct NUMERATOR DENOMINATOR — compute percentage
+# file_exists PATH — check file presence
+# cmd_check COMMAND EXPECTED_EXIT — run command, check exit code
+
+# --- Section 3: Tamper Detection ---
+# verify_expectations_hash()
+# verify_script_hash()
+
+# --- Section 4: Metric Collection (one function per E-xxx) ---
+# check_E101() { ... }
+# check_E201() { ... }
+# ...
+
+# --- Section 5: Scoring Engine ---
+# compute_score() — weighted sum per scoring-formula.md
+# evaluate_grade() — grade bands + CRITICAL blocker rule
+# evaluate_conditions() — resolve Condition fields at runtime
+
+# --- Section 6: Report Generation ---
+# generate_report() — markdown per report-templates.md
+
+# --- Section 7: Main ---
+# preflight_checks()
+# run_all_checks()
+# compute_and_report()
+# stdout_summary()
+```
+
+### Step 4: Implement Check Functions
+
+For each expectation in the registry, generate a check function:
+
+```bash
+check_E{id}() {
+  local eid="E-{id}"
+  local severity="{SEVERITY}"
+  local metric_type="{metric_type}"
+
+  # Condition evaluation (if Condition field exists)
+  # {evaluate runtime condition, adjust severity if needed}
+
+  # Measurement
+  # {execute the Measurement command from EXPECTATIONS.md}
+
+  # Threshold evaluation
+  # {compare result against PASS/WARN/FAIL thresholds}
+
+  # Record result
+  log_result "$eid" "$severity" "$result" "$score" "$detail"
+}
+```
+
+Rules for check functions:
+- Each function must handle the case where the measurement target is unavailable
+  (DB down, endpoint unreachable, file missing). Return `FAIL` with detail
+  explaining what was inaccessible, or `INFO` if the check is genuinely not
+  applicable in the current environment.
+- Never let a single check failure crash the entire script (`set +e` within checks,
+  restore after).
+- For `--dry-run` mode: replace the actual measurement with a connectivity/accessibility
+  test and log "would check: {description}" instead of scoring.
+- For expectations that require human judgment (e.g., "documentation is clear"),
+  output `INFO` with note: `"[manual check required] {reason}"`.
+
+### Step 5: Implement Scoring Engine
+
+Implement the scoring logic from `references/scoring-formula.md`:
+
+```bash
+compute_score() {
+  local earned=0
+  local possible=0
+
+  for each result in results[]:
+    if result.severity == "INFO": continue  # excluded from scoring
+
+    local weight=$(get_weight "$result.severity")
+    # CRITICAL=3.0, HIGH=2.0, MEDIUM=1.0, LOW=0.5
+
+    local multiplier=$(get_multiplier "$result.result")
+    # PASS=1.0, WARN=0.5, FAIL=0.0
+
+    earned=$(echo "$earned + $weight * $multiplier" | bc)
+    possible=$(echo "$possible + $weight" | bc)
+  done
+
+  if [[ "$possible" == "0" ]]; then
+    echo "N/A -- no scorable expectations"
+    return
+  fi
+
+  score=$(echo "scale=1; ($earned / $possible) * 100" | bc)
+}
+
+evaluate_grade() {
+  # Raw grade from score
+  # A >= 90, B >= 75, C >= 60, D >= 40, F < 40
+
+  # CRITICAL blocker rule
+  local critical_fails=$(count results WHERE severity==CRITICAL AND result==FAIL)
+  if [[ $critical_fails -gt 0 ]] && [[ "$raw_grade" == "A" || "$raw_grade" == "B" ]]; then
+    effective_grade="C"
+    blocker_note="due to $critical_fails CRITICAL FAIL(s)"
+  else
+    effective_grade="$raw_grade"
+    blocker_note=""
+  fi
+}
+```
+
+### Step 6: Implement Conditional Severity Evaluation
+
+For expectations with a `Condition` field:
+
+1. Parse the condition expression (e.g., `active sessions > 0 -> CRITICAL; else -> INFO`).
+2. Attempt to evaluate the condition at runtime:
+   - Query the relevant state (check session count, environment, config).
+   - Apply the matching severity.
+3. If the condition **cannot be evaluated** (data source unavailable, ambiguous state):
+   - Default to the **highest** listed severity.
+   - Flag: `"[condition unevaluated — defaulting to {highest_severity}]"`
+4. Record the resolved severity and the evaluation outcome for the report.
+
+### Step 7: Implement Report Generation
+
+Generate a markdown report following `references/report-templates.md` (Audit Report Template).
+
+Required sections:
+- Header (date, project type, score, grade)
+- Executive Summary table
+- CRITICAL Failures section (always present; show "None" if empty)
+- CRITICAL Blocker Status line
+- All Results table
+- Conditional Severity Notes
+- Quality by Category breakdown
+- Conforming / Non-Conforming / Warning lists
+- Recommendations (based on FAIL and WARN results, ordered by severity weight)
+
+### Step 8: Add Dry-Run Support
+
+When `--dry-run` is passed:
+
+1. **Verify prerequisites**: Check that all required tools are installed
+   (curl, jq, psql, node, etc. per project type).
+2. **Verify accessibility**: For each check function, test whether its
+   measurement target is reachable:
+   - DB connections: attempt connect, disconnect immediately
+   - HTTP endpoints: HEAD request or TCP connect
+   - File paths: `test -f` or `test -d`
+   - Commands: `command -v` or `which`
+3. **Log without scoring**: For each check, output:
+   ```
+   [DRY-RUN] E-{id}: would check — {measurement_description} ... {ACCESSIBLE|INACCESSIBLE}
+   ```
+4. **Report accessibility failures**: Summarize which checks would fail due to
+   missing infrastructure (not measurement failures — infrastructure failures).
+5. **Do NOT write a report file** in dry-run mode. Output to stdout only.
+6. **Exit code**: 0 if all prerequisites accessible, 1 if any inaccessible.
+
+### Step 9: Add Tamper Detection
+
+Addresses review finding P3-12 (monitor protection verbal only).
+
+**EXPECTATIONS.md hash**:
+1. At script generation time, compute `sha256sum EXPECTATIONS.md`.
+2. Embed the hash in the script header as `EXPECTATIONS_HASH: sha256:{hash}`.
+3. At runtime, before executing checks:
+   ```bash
+   verify_expectations_hash() {
+     local current_hash=$(sha256sum "$EXPECTATIONS_FILE" | awk '{print $1}')
+     if [[ "$current_hash" != "$EXPECTED_HASH" ]]; then
+       echo "WARNING: EXPECTATIONS.md has been modified since script generation."
+       echo "  Expected: $EXPECTED_HASH"
+       echo "  Current:  $current_hash"
+       echo "  Results may not match the original audit definition."
+       echo "  Re-run Phase 2 (instrument) to regenerate the script."
+     fi
+   }
+   ```
+
+**Script self-hash**:
+1. At generation time, compute hash of the script excluding the SCRIPT_HASH line.
+2. Embed as `SCRIPT_HASH: sha256:{hash}` in the header.
+3. Provide a verification function (optional — primarily for external tooling).
+
+### Step 10: Verify Coverage
+
+Addresses review finding P0-1 (coverage gap).
+
+After generating all check functions:
+
+1. Count `N_expected` = number of expectations in `EXPECTATIONS.md`.
+2. Count `N_implemented` = number of `check_E{id}()` functions in the script.
+3. Compute `coverage = N_implemented / N_expected * 100`.
+4. Embed in the script header:
+   ```
+   # Coverage: {N_implemented}/{N_expected} ({coverage}%)
+   ```
+5. If coverage < 95%:
+   - List each unimplemented expectation with the reason
+     (cannot automate, requires external service, manual-only, etc.).
+   - These must be documented in the script as `INFO` stubs:
+     ```bash
+     check_E{id}() {
+       log_result "E-{id}" "INFO" "INFO" "N/A" \
+         "[not automated] {reason}. Manual verification required."
+     }
+     ```
+
+### Step 11: Self-Test
+
+Addresses review finding P2-9 (audit script untested).
+
+Run these validations before declaring the script ready:
+
+1. **Lint check**:
+   - For bash/zsh: `shellcheck {audit_dir}/audit.sh`
+   - For Python: `python -m py_compile {script}` or `ruff check`
+   - For Node.js: `node --check {script}`
+   - Fix any errors. Warnings are acceptable if documented.
+
+2. **Dry-run execution**:
+   - Run `{audit_dir}/audit.sh --dry-run`
+   - Verify exit code is 0 (all accessible) or 1 (some inaccessible — review which).
+   - Each check function must produce output (no silent functions).
+
+3. **N/A handling test**:
+   - For each check function, verify it handles missing targets without crashing.
+   - If the script is for a backend-service but DB is not running during generation,
+     the dry-run should report "INACCESSIBLE" not crash with an unhandled error.
+
+4. **Scoring sanity check**:
+   - Manually verify: if all checks PASS, score = 100%.
+   - Manually verify: if all checks FAIL, score = 0%.
+   - Manually verify: CRITICAL FAIL + high raw score still results in effective grade C.
+
+## Output Artifacts
+
+**Primary**: `{audit_dir}/audit.sh` (or equivalent executable)
+
+Properties:
+- Executable (`chmod +x`)
+- Passes shellcheck / equivalent lint
+- Contains all check functions or documented INFO stubs
+- Embeds tamper-detection hashes
+- Supports `--dry-run` flag
+- Creates `{audit_dir}/reports/` on first run
+
+**Secondary**: `{audit_dir}/reports/` directory (created by script or pre-created)
+
+## Gate 2 Exit Checklist
+
+All items must pass before proceeding to Phase 3.
+
+- [ ] Audit script exists at `{audit_dir}/audit.sh` (or equivalent)
+- [ ] Script is executable (`chmod +x` applied)
+- [ ] Passes shellcheck or equivalent lint with zero errors
+- [ ] Coverage ratio >= 95% (or all gaps documented as INFO stubs with reasons)
+- [ ] Coverage stats embedded in script header
+- [ ] `--dry-run` completes without unhandled errors
+- [ ] Every check function handles inaccessible targets without crashing
+- [ ] EXPECTATIONS_HASH embedded and verification function present
+- [ ] SCRIPT_HASH embedded in header
+- [ ] Report output directory exists or script creates it at runtime
+- [ ] Scoring engine implements the full formula from `references/scoring-formula.md`
+- [ ] CRITICAL blocker rule implemented (any CRITICAL FAIL caps grade at C)
+- [ ] Conditional severity evaluation implemented for all Condition fields
+- [ ] Report generation follows `references/report-templates.md` format
+- [ ] All check functions produce output in both normal and dry-run modes
