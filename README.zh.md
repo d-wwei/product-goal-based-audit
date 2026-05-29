@@ -24,9 +24,9 @@
 
 ## 这是什么？
 
-Claude Code 的一个 Skill。17 个 markdown 文件，约 2,700 行，零外部依赖。
+一个以 markdown 工作流为主体的 Agent Skill。零外部依赖，没有 build step。
 
-做一件事：**拿你项目自己写的设计目标来检验项目自己**。
+做一件事：**拿项目自己写下的承诺来检验项目自己**。
 
 7 个阶段，每个阶段有明确的准入/准出门控：
 
@@ -45,6 +45,8 @@ Claude Code 的一个 Skill。17 个 markdown 文件，约 2,700 行，零外部
 | cli-tool | 任何有文档化参数的命令行工具 |
 | sdk-library | npm 包、Python 库、Go module |
 | data-pipeline | Airflow, dbt, Prefect, 自定义 ETL |
+
+也可以审计非代码内容：研发 spec、PRD、测试用例文档、架构设计、上线检查清单。没有可运行系统时，它会转成文档一致性、可测性、覆盖率和证据链审计。
 
 ## 核心特性
 
@@ -100,7 +102,27 @@ PASS 不等于没问题。第 4 阶段对每条 Expectation 做 5 维检查：
 - **"Surface PASS, Deep Concern"**——表面通过但深层有问题，这才是高价值发现
 - **"Confirmed Failures with Root Cause"**——按因果链分组的确认失败
 
-### 3. CRITICAL 一票否决
+### 3. 专家组审计和交叉验证
+
+Skill 会根据审计目标和项目材料配置专家角色：
+
+- 产品 / 需求专家
+- 软件架构专家
+- 研发实现专家
+- 测试策略专家
+- 安全专家
+- 可靠性 / 运维专家
+- 性能与可扩展性专家
+- 数据专家
+- UX / 可访问性专家
+- 交付 / DevOps 专家
+- 合规 / 隐私专家
+- 文档 / 开发者体验专家
+- AI 行为专家
+
+如果运行环境支持 subagents，这些角色可以并行做独立审计；如果不支持，就按同样规则顺序执行独立审计。CRITICAL 或证据模糊的项目会被多个角色重复审计，最后输出 finding matrix、disagreement ledger 和整合后的风险排序。
+
+### 4. CRITICAL 一票否决
 
 任何 CRITICAL 级 FAIL 直接把 Grade 封顶在 C。
 
@@ -112,13 +134,13 @@ Score: 87.0% (Raw: B | Effective: C due to 1 CRITICAL FAIL)
 
 评分公式：CRITICAL=3x, HIGH=2x, MEDIUM=1x, LOW=0.5x。PASS 拿满分，WARN 拿一半，FAIL 是 0。
 
-### 4. 覆盖率门控
+### 5. 覆盖率门控
 
 审计脚本必须覆盖 >= 95% 的预期定义。
 
 杜绝这种情况：定义了 26 个检查点但只实现了 16 个，剩下 10 个没人检查，然后报告说"16/16 全绿，100%"。这正是 Agent Recall 第一版审计暴露的问题。
 
-### 5. 修复依赖图
+### 6. 修复依赖图
 
 每个修复声明 `depends_on` 和 `conflicts_with`，拓扑排序生成执行轮次：
 
@@ -132,7 +154,7 @@ Fix-005  [depends_on: 003,004] → 第 3 轮
 
 有冲突的修复不能并行——高优先级先执行，低优先级在更新后的文件上重新生成。
 
-### 6. 有限迭代
+### 7. 有限迭代
 
 最多 5 轮。5 条终止规则按顺序判定：
 
@@ -162,12 +184,12 @@ Fix-005  [depends_on: 003,004] → 第 3 轮
 
 | 阶段 | 名称 | 交付物 | 关键门控 |
 |------|------|--------|---------|
-| 1 | 挖掘 (Mine) | EXPECTATIONS.md + 覆盖率清单 | 每条都有 Metric Type；无 ">0 陷阱"；覆盖率 >= 80% |
+| 1 | 挖掘 (Mine) | EXPECTATIONS.md + 覆盖率清单 + 审计专家组 | 每条都有 Metric Type；无 ">0 陷阱"；覆盖率 >= 80% |
 | 2 | 生成脚本 (Instrument) | 可执行的审计脚本 | 覆盖率 >= 95%；dry-run 通过；shellcheck 零错误 |
-| 3 | 审计 (Audit) | 评分报告 | 脚本执行无错误；CRITICAL blocker 规则已评估 |
-| 4 | 深度分析 (Deep Dive) | "Surface PASS, Deep Concern" 发现 | 每条 Expectation 至少 1 个维度分析；先分析 PASS |
-| 5 | 根因诊断 (Diagnose) | 因果图 + 优先级排序 | 每个发现都有 5 类分类；因果图已建立 |
-| 6 | 开修复方 (Prescribe) | 结构化修复方案 + 依赖图 | 无环依赖；拓扑排序生成执行轮次 |
+| 3 | 审计 (Audit) | 评分报告 + 专家 finding matrix | 脚本执行无错误；CRITICAL blocker 规则已评估 |
+| 4 | 深度分析 (Deep Dive) | "Surface PASS, Deep Concern" 发现 + 分歧记录 | 每条 Expectation 至少 1 个维度分析；先分析 PASS |
+| 5 | 根因诊断 (Diagnose) | 因果图 + 专家归因 + 优先级排序 | 每个发现都有 5 类分类；因果图已建立 |
+| 6 | 开修复方 (Prescribe) | 结构化修复方案 + 专家证据 + 依赖图 | 无环依赖；拓扑排序生成执行轮次 |
 | 7 | 回归验证 (Verify) | 对比报告 + 终止判定 | 回归项优先于持续失败项；终止规则按序评估 |
 
 ### 门控系统
@@ -226,6 +248,8 @@ phases/
 references/
   expectation-template.md         # Expectation 模板和字段说明
   project-type-profiles.md        # 5 种项目类型的检测信号和审计范围
+  expert-role-taxonomy.md         # 专家审计角色和目标预设
+  multi-agent-orchestration.md    # subagent / 顺序独立审计与交叉验证
   scoring-formula.md              # 评分公式、权重、CRITICAL blocker 规则
   deep-dive-framework.md          # 5 维分析框架和查询模式
   fix-dependency-graph.md         # 修复依赖图和拓扑排序算法

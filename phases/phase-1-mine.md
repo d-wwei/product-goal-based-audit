@@ -11,6 +11,8 @@ template, build a coverage manifest, and produce `EXPECTATIONS.md` for user revi
 - Project root directory path
 - `references/expectation-template.md` (canonical field schema)
 - `references/project-type-profiles.md` (detection signals and category relevance)
+- `references/expert-role-taxonomy.md` (audit role selection and role output schema)
+- `references/multi-agent-orchestration.md` (panel plan and duplicate-review strategy)
 
 ## Steps
 
@@ -23,7 +25,9 @@ Evaluate in detection priority order:
    `Dockerfile`, `dbt_project.yml`, `docker-compose.yml`, `Makefile`
 2. **Directory structure**: `routes/`, `controllers/`, `components/`, `pages/`,
    `dags/`, `models/`, `src/`, `dist/`, `tests/`
-3. **Import patterns**: Grep for `express`/`fastify`/`flask`/`gin`, `react`/`vue`/`svelte`,
+3. **Document artifact overlays**: PRD, SPEC, requirements docs, test plans,
+   architecture docs, ADRs, runbooks, release checklists
+4. **Import patterns**: Grep for `express`/`fastify`/`flask`/`gin`, `react`/`vue`/`svelte`,
    `argparse`/`commander`/`clap`/`cobra`, `airflow`/`prefect`/`dagster`
 
 Classification rules:
@@ -39,6 +43,49 @@ Project Type: {primary_type}
 Secondary Types: {list or "none"}
 Detection Signals Found: {list of matched signals}
 Relevant Categories: {E-xxx ranges per profile}
+```
+
+### Step 1B: Configure Audit Goal and Expert Panel
+
+Before scanning for expectations, decide which audit lenses are needed.
+Load `references/expert-role-taxonomy.md`.
+
+Determine the audit goal:
+- If the user gave an explicit goal, use it directly (`pre-launch`, `security`,
+  `spec-review`, `test-plan-review`, `architecture-review`, `runtime-health`,
+  `developer-experience`, `ai-agent-system`, or a custom goal).
+- If no goal is given, infer a default from the project type and artifacts:
+  - runnable software project -> `pre-launch`
+  - only PRD/spec/design docs -> `spec-review`
+  - only test plans/cases -> `test-plan-review`
+  - architecture-heavy repo -> `architecture-review`
+
+Select active roles using the taxonomy:
+- Always consider product/requirements, architecture, engineering, test strategy,
+  security, and reliability/operations for software projects.
+- Add performance, data, UX/accessibility, delivery/DevOps, compliance/privacy,
+  documentation/DX, AI behavior, or business/launch readiness when the artifacts
+  or user goal make them relevant.
+- For document-only audits, skip engineering/runtime roles unless code artifacts
+  exist; keep product, architecture, test, compliance, UX, or documentation roles
+  as applicable.
+
+Load `references/multi-agent-orchestration.md` if:
+- the runtime supports subagents,
+- the audit has 4 or more active roles,
+- any CRITICAL expectation exists,
+- evidence is ambiguous,
+- or the user explicitly asks for cross-validation.
+
+Output of this step:
+```markdown
+## Audit Panel
+
+Audit Goal: {goal}
+Active Roles: {roles}
+Deferred Roles: {role -> reason}
+Duplicate Review Targets: {E-ids, source goals, or artifact paths}
+Execution Mode: parallel subagents | sequential independent passes | single auditor fallback
 ```
 
 ### Step 2: Scan Design Documents for Goals
@@ -200,6 +247,11 @@ Incorporate all feedback before finalizing.
 
 **Primary**: `{audit_dir}/EXPECTATIONS.md`
 
+Default `{audit_dir}`: `{project-root}/.product-audit/` unless the user gives
+an explicit audit directory. Create `.product-audit/state.md` with the active
+audit goal, selected roles, hashes, and latest artifact paths so later phases
+can resume without guessing.
+
 File structure:
 ```markdown
 # Expectations — {Project Name}
@@ -209,8 +261,13 @@ File structure:
 **Date**: {YYYY-MM-DD}
 **Version**: 1.0
 **Total Expectations**: {N}
+**Audit Goal**: {goal}
+**Active Audit Roles**: {roles}
 
 ---
+
+## Audit Panel
+{panel output from Step 1B}
 
 ### E-1xx: {Name}
 {full canonical template fields}

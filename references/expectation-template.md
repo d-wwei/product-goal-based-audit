@@ -12,7 +12,7 @@
   - WARN: {criteria}
   - FAIL: {criteria}
 - **Severity**: CRITICAL | HIGH | MEDIUM | LOW
-- **Condition**: {context} -> {severity} (omit if unconditional)
+- **Condition**: {context_expression} -> {severity}; else -> {severity} (omit if unconditional)
 - **Metric Type**: snapshot | incremental | cumulative
 - **Deep Dive Metadata**:
   - distribution_query: {query to check data spread}
@@ -35,7 +35,7 @@
   - WARN: >80% respond, remainder timeout
   - FAIL: <80% respond or any returns 5xx
 - **Severity**: HIGH
-- **Condition**: CRITICAL when active sessions > 0; INFO when no active sessions
+- **Condition**: active sessions > 0 -> CRITICAL; else -> INFO
 - **Metric Type**: snapshot
 - **Deep Dive Metadata**:
   - distribution_query: `SELECT worker_id, status, last_heartbeat FROM workers`

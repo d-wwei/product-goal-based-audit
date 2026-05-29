@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Multi-agent expert panel audit flow with role selection, duplicate review, cross-validation, and disagreement ledger.
+- Expert role taxonomy covering product/requirements, architecture, engineering, test strategy, security, reliability, performance, data, UX/accessibility, delivery/DevOps, compliance/privacy, documentation/DX, AI behavior, and launch readiness.
+- Document artifact overlays for spec, test-plan, architecture-doc, and launch-readiness audits.
+- ADR and domain research artifact for the expert-panel upgrade.
+
 ## 1.0.0 (2026-04-15)
 
 ### Added

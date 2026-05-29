@@ -15,6 +15,7 @@ newly broken functionality.
 - Audit script (same as Phase 3 — must be unmodified)
 - EXPECTATIONS.md (must be unmodified)
 - Previous audit report(s) (baseline for comparison)
+- Previous expert finding matrix and disagreement ledger, if present
 - Iteration history (if this is Round 2+)
 - `references/iteration-bounds.md` (5 termination rules)
 - `references/report-templates.md` (comparison report format)
@@ -77,6 +78,7 @@ score_delta = current_score - previous_score
 Format the comparison report per `references/report-templates.md`:
 - Per-expectation delta table
 - Regression alerts section (REGRESSED items highlighted, with likely cause)
+- Expert finding delta: resolved, still disputed, newly disputed, unsupported
 - Score delta and grade change
 
 ### Step 4: Check for Regressions
@@ -182,7 +184,9 @@ Show the user a complete summary:
 1. **Comparison report** — per-expectation delta table, score change, grade change
 2. **Regression alerts** — any REGRESSED items with severity and recommendation
 3. **Iteration history** — full table with ASCII trend chart
-4. **Termination evaluation** — which rule was evaluated and result:
+4. **Expert-panel delta** — whether confirmed findings, disagreements, and open
+   evidence gaps were resolved
+5. **Termination evaluation** — which rule was evaluated and result:
 
 ```
 | Rule          | Condition Met? | Detail                                  |

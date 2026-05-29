@@ -89,10 +89,30 @@ Phase 1 classifier uses these profiles to detect project type and configure audi
 
 ---
 
+## Document Artifact Overlays
+
+Use these overlays when the audit target is not a full code repository or when
+the repository contains important non-code artifacts. Overlays can be primary
+for document-only audits or secondary for software projects.
+
+| Overlay | Detection Signals | Measurement Channels | Relevant Categories |
+|---|---|---|---|
+| `spec-doc` | PRD, SPEC, requirements docs, user stories, acceptance criteria, RFCs | Traceability table, ambiguity scan, acceptance-criteria coverage, stakeholder promise mapping | E-2xx, E-3xx, E-9xx, E-10xx |
+| `test-plan` | test plan, test cases, QA checklist, bug templates, release criteria | Requirement-to-test traceability, risk coverage, negative/boundary case inventory, automation/manual split | E-2xx, E-7xx, E-8xx, E-9xx |
+| `architecture-doc` | architecture diagrams, ADRs, design docs, API contracts, data-flow docs | Quality-attribute scenario review, tradeoff matrix, dependency and failure-mode mapping | E-1xx, E-3xx, E-4xx, E-7xx, E-8xx |
+| `launch-readiness` | release checklist, runbook, support plan, rollout/rollback doc, changelog | Readiness checklist evidence, rollback verification, monitoring/alert coverage, owner mapping | E-3xx, E-8xx, E-9xx |
+
+For document-only audits, Phase 2 may generate a document-audit checklist or
+traceability script instead of runtime checks. Phase 3 then scores evidence
+quality, completeness, consistency, and testability.
+
+---
+
 ## Detection Priority
 
 When multiple profiles match (e.g., a monorepo), classify per-directory or use the dominant profile. Detection order:
 1. Check root config files first (package.json, Dockerfile, dbt_project.yml)
 2. Check directory structure second (routes/, components/, dags/)
-3. Check import patterns third (express, react, argparse)
-4. If ambiguous, ask the user or classify as the type with the most detection signals
+3. Check document artifact overlays third (PRD, SPEC, test plan, architecture docs, ADRs)
+4. Check import patterns fourth (express, react, argparse)
+5. If ambiguous, ask the user or classify as the type with the most detection signals

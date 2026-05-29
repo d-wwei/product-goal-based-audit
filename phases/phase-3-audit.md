@@ -13,6 +13,8 @@ assessment with actionable structure.
 - `{audit_dir}/EXPECTATIONS.md` (output of Phase 1)
 - `references/scoring-formula.md` (grade bands, CRITICAL blocker rule, display format)
 - `references/report-templates.md` (required report sections)
+- `references/expert-role-taxonomy.md` (active role packets from Phase 1)
+- `references/multi-agent-orchestration.md` (independent role passes and synthesis)
 
 ## Steps
 
@@ -158,7 +160,63 @@ For each expectation that has a `Condition` field in `EXPECTATIONS.md`:
 4. **Recalculate score impact**: If conditional severities changed any weights,
    verify the final score reflects the resolved (not the static) severities.
 
-### Step 6: Present Results to User
+### Step 6: Run Expert Panel Audit Passes
+
+If Phase 1 recorded active audit roles, run role-specific audit passes after the
+base script report exists. Load `references/expert-role-taxonomy.md` for role
+packets and `references/multi-agent-orchestration.md` for cross-validation.
+
+Execution rules:
+- Run role passes as subagents when the runtime supports delegation.
+- If subagents are unavailable, run sequential independent passes and keep each
+  role's notes separate until synthesis.
+- Give each role the same baseline packet: audit goal, project type,
+  expectations, audit report path, relevant source paths, and known risk areas.
+- Do not merge findings until all role passes have submitted initial findings.
+- Duplicate-review CRITICAL expectations, ambiguous evidence, grade-changing
+  findings, and document-only claims that cannot be executed.
+
+Collect role outputs into:
+
+```markdown
+## Expert Finding Matrix
+
+| Finding ID | Role | Expectation/Artifact | Claim | Evidence | Severity | Confidence |
+|---|---|---|---|---|---|---|
+| R-security-001 | Security | E-701 | ... | ... | CRITICAL | high |
+
+## Disagreement Ledger
+
+| Item | Roles | Disagreement | Evidence A | Evidence B | Adjudication |
+|---|---|---|---|---|---|
+```
+
+Cross-validation status per finding:
+- `confirmed`: independently supported by another role
+- `complemented`: related finding changes scope or impact
+- `conflicted`: disagreement on existence, severity, or interpretation
+- `unique`: one role found it with sufficient evidence
+- `unsupported`: insufficient or unreproducible evidence
+
+### Step 7: Integrate Audit and Expert Findings
+
+Create an integrated risk list ordered by:
+
+1. CRITICAL blocker impact
+2. Confirmed or complemented findings
+3. Severity
+4. Confidence
+5. Causal leverage
+6. Missing evidence on core promises
+
+Do not let expert panel findings silently rewrite script results. Instead:
+- If a role finds that a PASS expectation is unhealthy, mark it for Phase 4
+  deep dive as "Surface PASS, Expert Concern."
+- If a role challenges severity, record the disagreement and adjudication.
+- If a role identifies a missing expectation, add it to the coverage gap list
+  and return to Phase 1 or Phase 2 if the gap affects scoring.
+
+### Step 8: Present Results to User
 
 Display a structured summary:
 
@@ -186,6 +244,9 @@ Display a structured summary:
 ### Conditional Severity Adjustments
 {list each adjustment, or "None — no conditional severities in this audit."}
 
+### Expert Panel Summary
+{active roles, confirmed findings, conflicts, unsupported claims, open evidence gaps}
+
 ### Top Recommendations
 {top 3-5 recommendations from the report, ordered by severity weight}
 ```
@@ -210,6 +271,7 @@ The report file following `references/report-templates.md` format, containing:
 - All expectation results
 - CRITICAL blocker evaluation
 - Conditional severity notes
+- Expert finding matrix and disagreement ledger when active roles exist
 - Category breakdown
 - Prioritized recommendations
 

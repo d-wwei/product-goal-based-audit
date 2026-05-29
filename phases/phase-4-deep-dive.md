@@ -14,7 +14,9 @@ high-value findings that justify this entire skill's existence.
 
 - Scored audit report from Phase 3 (all expectation results: PASS/WARN/FAIL)
 - EXPECTATIONS.md with Deep Dive Metadata per expectation
+- Phase 3 expert finding matrix and disagreement ledger, if present
 - `references/deep-dive-framework.md` (5-check framework)
+- `references/multi-agent-orchestration.md` (duplicate review and disagreement handling)
 
 ## Steps
 
@@ -34,8 +36,12 @@ Sort expectations into two groups, in this order:
 2. **FAIL/WARN expectations with Deep Dive Metadata** — analyze second.
    These already have a visible problem, but deep dive reveals root cause and severity.
 
-Skip expectations without Deep Dive Metadata — they have no distribution_query,
-trend_query, ratio_check, or causal links to investigate.
+3. **Expert concerns and disagreements** — analyze third unless they involve
+   CRITICAL expectations, in which case analyze them with the first group.
+
+Skip expectations without Deep Dive Metadata only when no role raised a concern.
+If a role flagged a concern without metadata, document the missing metadata and
+perform the most relevant role-specific check from `references/expert-role-taxonomy.md`.
 
 ### Step 3: Run the 5-Check Framework
 
@@ -174,6 +180,22 @@ Root: E-{id} ({Name}) — FAIL
   ROOT CAUSE: {One-sentence root cause statement}
 ```
 
+#### Category C: Expert Disagreement Requiring Adjudication
+
+Role findings that conflict on severity, interpretation, evidence quality, or
+whether a PASS is trustworthy.
+
+Format:
+```
+E-{id}: {Name}
+  Roles: {Role A} vs {Role B}
+  Disagreement: {what differs}
+  Evidence A: {path/query/result}
+  Evidence B: {path/query/result}
+  Adjudication: {decision and why}
+  Confidence: high | medium | low
+```
+
 ### Step 5: Present Findings
 
 Show the deep dive results to the user. Structure the presentation as:
@@ -184,9 +206,11 @@ Show the deep dive results to the user. Structure the presentation as:
 2. **Confirmed Failures with Root Cause** — grouped by causal chain.
    Emphasize: "N failures trace to M root causes."
 
-3. **Expectations with no deep dive concerns** — brief list for completeness.
+3. **Expert disagreement ledger** — show conflicts, adjudication, and confidence.
 
-4. **Overall assessment**: Does the deep dive change the effective picture?
+4. **Expectations with no deep dive concerns** — brief list for completeness.
+
+5. **Overall assessment**: Does the deep dive change the effective picture?
    Example: "Surface score is B (82%). After deep dive, 4 of 12 PASS expectations
    show structural concerns. Effective health is closer to C."
 
@@ -196,6 +220,7 @@ Show the deep dive results to the user. Structure the presentation as:
 2. **Per-expectation deep analysis** with check results and red flag annotations
 3. **"Surface PASS, Deep Concern" summary** — the headline finding list
 4. **Causal chain map** — text-based graph of root causes and downstream symptoms
+5. **Expert disagreement ledger** — conflicts and adjudication from role passes
 
 ## Gate 4 Exit Checklist
 

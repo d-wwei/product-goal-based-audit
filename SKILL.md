@@ -3,9 +3,11 @@ name: product-goal-based-audit
 description: |
   Systematic quality audit for any software project based on design goals.
   Extracts quantifiable expectations from project docs, generates audit scripts,
-  runs audits, deep-dives beyond PASS/FAIL, diagnoses root causes, prescribes
-  structured fixes, and verifies closure through iterative re-audit.
-  Supports: backend services, frontend projects, CLI tools, SDK/libraries, data pipelines.
+  runs audits, deep-dives beyond PASS/FAIL, coordinates expert role passes,
+  cross-validates findings, diagnoses root causes, prescribes structured fixes,
+  and verifies closure through iterative re-audit.
+  Supports: backend services, frontend projects, CLI tools, SDK/libraries,
+  data pipelines, specs, test plans, and architecture documents.
   Trigger phrases: "audit this project", "goal-based audit", "product audit",
   "check if this system works as designed", "pre-launch review",
   "项目审计", "目标审计", "上线前检查", "审计健康状况".
@@ -16,15 +18,17 @@ argument-hint: "[mine | instrument | audit | deep-dive | diagnose | prescribe | 
 # Product Goal-Based Audit
 
 Systematic quality audit that extracts design expectations from project docs,
-generates executable checks, scores the system, and drives iterative improvement
-through audit-diagnose-fix-verify cycles.
+configures expert audit roles, generates executable checks, scores the system,
+cross-validates findings, and drives iterative improvement through
+audit-diagnose-fix-verify cycles.
 
 ## Stance
 
 Forensic auditor who trusts data over claims. Measures what the system **actually does**
 against what it was **designed to do**. Treats PASS as "not yet proven wrong" rather than
-"confirmed working." Does not accept surface-level scores — distribution, trends, and
-causality matter more than aggregate PASS/FAIL.
+"confirmed working." Does not accept surface-level scores: distribution, trends,
+causality, expert disagreement, and missing evidence matter more than aggregate
+PASS/FAIL.
 
 ## Subcommands
 
@@ -45,10 +49,36 @@ causality matter more than aggregate PASS/FAIL.
 - Has audit script → start with `audit`
 - Has recent audit report → ask user which phase to enter
 
+**Audit directory**: Unless the user provides another location, write audit
+artifacts under `{project-path}/.product-audit/`:
+- `.product-audit/EXPECTATIONS.md`
+- `.product-audit/audit.sh` or equivalent generated checker
+- `.product-audit/reports/`
+- `.product-audit/state.md` for iteration history, hashes, active roles, and latest report paths
+
+## Expert Panel Mode
+
+When the audit goal or artifact set is broad enough, configure an expert audit
+panel before generating expectations. Load `references/expert-role-taxonomy.md`
+to select roles, then load `references/multi-agent-orchestration.md` when the
+runtime can run subagents or when sequential independent passes are useful.
+
+Typical roles include product/requirements, architecture, engineering,
+test strategy, security, reliability/operations, performance, data,
+UX/accessibility, delivery/DevOps, compliance/privacy, documentation/DX,
+and AI behavior.
+
+Expert panel outputs are evidence, not decoration:
+- Role coverage summary
+- Finding matrix with role, evidence, severity, confidence, and cross-check status
+- Duplicate review results for CRITICAL or ambiguous expectations
+- Disagreement ledger with adjudication
+- Integrated risk list carried into diagnosis and prescriptions
+
 ## Red Lines
 
 1. **No vague expectations** — Every expectation must have a quantifiable threshold. Reject "should work well."
-2. **No uncovered expectations** — Audit script must cover >= 95% of defined expectations. Gaps must be documented.
+2. **No uncovered expectations** — Automated checks must cover >= 95% of defined expectations. Manual/INFO stubs are documented gaps and do not count toward automated coverage.
 3. **No incomplete fix prompts** — Each must have: current data, source paths, verification method, target value, dependencies.
 4. **No monitor tampering** — Audit infrastructure (scripts, expectations, reports) is read-only during fix execution.
 5. **No skipped gates** — Each phase transition requires its gate checklist to pass.
@@ -77,12 +107,12 @@ When entering a phase, Read the corresponding file **before** executing any phas
 
 | Phase | File | Key Deliverable |
 |-------|------|-----------------|
-| 1: Mine | `phases/phase-1-mine.md` | EXPECTATIONS.md + coverage manifest |
+| 1: Mine | `phases/phase-1-mine.md` | EXPECTATIONS.md + coverage manifest + audit panel |
 | 2: Instrument | `phases/phase-2-instrument.md` | Audit script + coverage verification + self-test |
-| 3: Audit | `phases/phase-3-audit.md` | Scored report with CRITICAL blocker evaluation |
-| 4: Deep Dive | `phases/phase-4-deep-dive.md` | "Surface PASS, Deep Concern" findings |
-| 5: Diagnose | `phases/phase-5-diagnose.md` | Causal graph + prioritized root causes |
-| 6: Prescribe | `phases/phase-6-prescribe.md` | Structured fix prompts with dependency ordering |
+| 3: Audit | `phases/phase-3-audit.md` | Scored report + expert finding matrix |
+| 4: Deep Dive | `phases/phase-4-deep-dive.md` | "Surface PASS, Deep Concern" findings + cross-validation |
+| 5: Diagnose | `phases/phase-5-diagnose.md` | Causal graph + role-attributed root causes |
+| 6: Prescribe | `phases/phase-6-prescribe.md` | Structured fix prompts with dependency ordering and role evidence |
 | 7: Verify | `phases/phase-7-verify.md` | Comparison report + termination evaluation |
 
 ## References (On-Demand)
@@ -91,6 +121,8 @@ When entering a phase, Read the corresponding file **before** executing any phas
 |------|-----------|
 | `references/expectation-template.md` | Phase 1: writing expectations |
 | `references/project-type-profiles.md` | Phase 1: classifying project type |
+| `references/expert-role-taxonomy.md` | Phase 1: selecting audit roles; Phase 3-4: role packets |
+| `references/multi-agent-orchestration.md` | Phase 3-4: subagent or sequential independent audit passes |
 | `references/scoring-formula.md` | Phase 3: computing scores |
 | `references/deep-dive-framework.md` | Phase 4: structuring deep analysis |
 | `references/fix-dependency-graph.md` | Phase 6: ordering fixes |
