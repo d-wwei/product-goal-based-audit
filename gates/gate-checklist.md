@@ -26,7 +26,8 @@ Each gate is also defined inline at the bottom of its phase file — this file i
 
 - [ ] Audit script exists and is executable
 - [ ] Passes shellcheck / equivalent lint with zero errors
-- [ ] Coverage ratio >= 95% (implemented checks / defined expectations)
+- [ ] Automated coverage ratio >= 95% (implemented automated checks / defined expectations)
+- [ ] Manual-only or INFO stubs are listed as documented gaps and excluded from automated coverage
 - [ ] Coverage stats embedded in script header
 - [ ] `--dry-run` completes without unhandled errors
 - [ ] Every check handles inaccessible targets without crashing (N/A, not crash)
@@ -75,7 +76,7 @@ Each gate is also defined inline at the bottom of its phase file — this file i
 - [ ] Every FAIL, WARN, and Deep Concern has a 5-way classification
 - [ ] Causal graph documented (even if simple linear chain)
 - [ ] Priorities assigned: P0-P4 for every finding
-- [ ] At least one P0 identified if CRITICAL FAILs exist
+- [ ] CRITICAL root-cause failures with downstream leverage are P0; independent CRITICAL failures may be P1 and are explicitly marked independent
 - [ ] Fix-chains mapped (which downstream problems share each root cause)
 - [ ] Leverage summary computed ("N root causes → M total findings")
 - [ ] User reviewed and confirmed diagnosis

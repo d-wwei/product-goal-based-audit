@@ -17,6 +17,7 @@ try/finally block that calls `this.cleanup()` and verify with
 - Phase 5 diagnosis (causal graph, classifications, priorities, fix-chains)
 - EXPECTATIONS.md with measurement queries and thresholds
 - `references/fix-dependency-graph.md` (dependency schema and topological sort)
+- Expert finding matrix, role attribution, and disagreement ledger from Phases 3-5
 - Audit script and raw output (for current data values)
 - Project source code (for investigation paths)
 
@@ -31,7 +32,8 @@ resolution strategy. Do not proceed without reading it.
 ### Step 2: Generate Fix Prompts
 
 For each diagnosed finding (from Phase 5, in priority order P0 → P4), generate
-a structured fix prompt. Every fix prompt MUST contain all 6 sections.
+a structured fix prompt. Every fix prompt MUST contain all 6 sections, plus
+Audit Evidence when expert-panel findings informed the diagnosis.
 
 ```markdown
 ## Fix-{NNN}: {Problem Name} — P{N} ({Severity})
@@ -40,6 +42,13 @@ a structured fix prompt. Every fix prompt MUST contain all 6 sections.
 {The specific query/command that was run AND its actual result.
 Not "check the session count" — give the real number: "SELECT count(*) FROM sessions
 WHERE status = 'completed' returned 3 out of 127 total sessions (2.4%)"}
+
+### Audit Evidence
+{Role-attributed evidence from the expert panel, if present.
+Include confirming roles, conflicting roles, confidence, and adjudication.
+Example: "Security and Engineering independently confirmed E-701. Architecture
+disagreed on severity; adjudication kept CRITICAL because the auth path blocks
+the core user promise."}
 
 ### Target
 {Quantitative target value with the specific threshold from EXPECTATIONS.md.
@@ -199,6 +208,7 @@ Assemble the complete prescription as a single document with these sections:
 - CRITICAL failures: 0
 - No regressions from pre-fix baseline
 - All P0 and P1 fixes verified as effective
+- Expert-panel disagreements resolved or explicitly accepted with verification evidence
 ```
 
 ## Output Artifacts
@@ -206,7 +216,8 @@ Assemble the complete prescription as a single document with these sections:
 1. **Individual fix prompts** — one per finding, all 6 sections complete
 2. **Dependency graph** — visual (text-based) representation of fix ordering
 3. **Conflict resolution log** — how conflicting fixes were sequenced
-4. **Complete prescription document** — all of the above assembled in execution order
+4. **Role evidence trace** — which expert findings each fix addresses
+5. **Complete prescription document** — all of the above assembled in execution order
 
 ## Gate 6 Exit Checklist
 

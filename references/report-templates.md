@@ -48,6 +48,31 @@ List any expectations whose severity was adjusted by project-type context:
 - E-201: Severity raised from MEDIUM to HIGH (project type = backend-service, API response time is critical)
 - E-1001: Severity lowered from HIGH to MEDIUM (project type = cli-tool, accessibility less weighted)
 
+## Expert Panel Summary
+
+Display this section when Phase 1 selected active audit roles.
+
+| Metric | Value |
+| ------ | ----- |
+| Active Roles | [Product, Architecture, Security, ...] |
+| Role Findings | [N] |
+| Confirmed by Duplicate Review | [N] |
+| Conflicted | [N] |
+| Unsupported/Dropped | [N] |
+| Open Evidence Gaps | [N] |
+
+## Expert Finding Matrix
+
+| Finding ID | Role | Expectation/Artifact | Claim | Evidence | Severity | Confidence | Cross-check |
+| ---------- | ---- | -------------------- | ----- | -------- | -------- | ---------- | ----------- |
+| R-sec-001  | Security | E-701 | [claim] | [path/command/result] | CRITICAL | high | confirmed |
+
+## Disagreement Ledger
+
+| Item | Roles | Disagreement | Evidence A | Evidence B | Adjudication |
+| ---- | ----- | ------------ | ---------- | ---------- | ------------ |
+| E-201 severity | Product vs Performance | [summary] | [evidence] | [evidence] | [decision] |
+
 ## Daily Breakdown
 
 | Date       | Commits | Lines Changed | Expectations Sampled | Pass Rate |
@@ -101,6 +126,14 @@ List any expectations whose severity was adjusted by project-type context:
 > REGRESSED expectations require immediate attention in the next fix round.
 
 - **E-201** (HIGH): Was PASS, now FAIL. Likely caused by: [Fix-ID or change description].
+
+## Expert Panel Delta
+
+| Item | Previous | Current | Status |
+| ---- | -------- | ------- | ------ |
+| R-sec-001 | confirmed open | verified fixed | RESOLVED |
+| E-201 severity dispute | conflicted | adjudicated | RESOLVED |
+| E-501 evidence gap | open | open | PERSISTENT |
 
 ## Iteration History
 

@@ -157,29 +157,27 @@ Rules for check functions:
 - For `--dry-run` mode: replace the actual measurement with a connectivity/accessibility
   test and log "would check: {description}" instead of scoring.
 - For expectations that require human judgment (e.g., "documentation is clear"),
-  output `INFO` with note: `"[manual check required] {reason}"`.
+  output a manual-check record with note: `"[manual check required] {reason}"`.
+  Manual records are excluded from automated coverage and scored coverage unless
+  the user explicitly accepts them as manual evidence in the report.
 
 ### Step 5: Implement Scoring Engine
 
 Implement the scoring logic from `references/scoring-formula.md`:
 
-```bash
+```pseudocode
 compute_score() {
   local earned=0
   local possible=0
 
-  for each result in results[]:
-    if result.severity == "INFO": continue  # excluded from scoring
+  iterate over collected result records
+    if record is INFO or manual-only: skip scoring
 
-    local weight=$(get_weight "$result.severity")
-    # CRITICAL=3.0, HIGH=2.0, MEDIUM=1.0, LOW=0.5
+    weight = severity weight
+    multiplier = result multiplier
 
-    local multiplier=$(get_multiplier "$result.result")
-    # PASS=1.0, WARN=0.5, FAIL=0.0
-
-    earned=$(echo "$earned + $weight * $multiplier" | bc)
-    possible=$(echo "$possible + $weight" | bc)
-  done
+    earned += weight * multiplier
+    possible += weight
 
   if [[ "$possible" == "0" ]]; then
     echo "N/A -- no scorable expectations"
@@ -190,11 +188,7 @@ compute_score() {
 }
 
 evaluate_grade() {
-  # Raw grade from score
-  # A >= 90, B >= 75, C >= 60, D >= 40, F < 40
-
-  # CRITICAL blocker rule
-  local critical_fails=$(count results WHERE severity==CRITICAL AND result==FAIL)
+  critical_fails = number of records where severity is CRITICAL and result is FAIL
   if [[ $critical_fails -gt 0 ]] && [[ "$raw_grade" == "A" || "$raw_grade" == "B" ]]; then
     effective_grade="C"
     blocker_note="due to $critical_fails CRITICAL FAIL(s)"
@@ -288,21 +282,32 @@ After generating all check functions:
 
 1. Count `N_expected` = number of expectations in `EXPECTATIONS.md`.
 2. Count `N_implemented` = number of `check_E{id}()` functions in the script.
-3. Compute `coverage = N_implemented / N_expected * 100`.
-4. Embed in the script header:
+3. Count manual or INFO-only stubs separately as `N_manual`.
+   This is the manual coverage count, not automated coverage.
+4. Compute:
+   - `automated_coverage = N_implemented / N_expected * 100`
+   - `manual_coverage = N_manual / N_expected * 100`
+   - `scored_coverage = N_scorable / N_expected * 100`
+   Scored coverage is the subset that contributes to the weighted score.
+5. Embed all three stats in the script header:
    ```
-   # Coverage: {N_implemented}/{N_expected} ({coverage}%)
+   # Automated Coverage: {N_implemented}/{N_expected} ({automated_coverage}%)
+   # Manual/INFO Coverage: {N_manual}/{N_expected} ({manual_coverage}%)
+   # Scored Coverage: {N_scorable}/{N_expected} ({scored_coverage}%)
    ```
-5. If coverage < 95%:
+6. If automated coverage < 95%:
    - List each unimplemented expectation with the reason
      (cannot automate, requires external service, manual-only, etc.).
-   - These must be documented in the script as `INFO` stubs:
+   - These must be documented as manual or INFO stubs:
      ```bash
      check_E{id}() {
        log_result "E-{id}" "INFO" "INFO" "N/A" \
          "[not automated] {reason}. Manual verification required."
      }
      ```
+   - Manual/INFO stubs are documented gaps. They do not count toward the >=95%
+     automated coverage gate and are excluded from scoring unless explicitly
+     accepted as manual evidence in the report.
 
 ### Step 11: Self-Test
 
@@ -352,7 +357,8 @@ All items must pass before proceeding to Phase 3.
 - [ ] Audit script exists at `{audit_dir}/audit.sh` (or equivalent)
 - [ ] Script is executable (`chmod +x` applied)
 - [ ] Passes shellcheck or equivalent lint with zero errors
-- [ ] Coverage ratio >= 95% (or all gaps documented as INFO stubs with reasons)
+- [ ] Automated coverage ratio >= 95% (manual/INFO stubs do not count)
+- [ ] Manual-only or INFO stubs are listed as documented gaps with reasons
 - [ ] Coverage stats embedded in script header
 - [ ] `--dry-run` completes without unhandled errors
 - [ ] Every check function handles inaccessible targets without crashing

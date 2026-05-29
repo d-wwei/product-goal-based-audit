@@ -13,6 +13,7 @@ This phase finds those root causes.
 
 - Phase 3 audit report (FAIL/WARN results with scores)
 - Phase 4 deep dive analysis ("Surface PASS, Deep Concern" + causal chains)
+- Expert finding matrix and disagreement ledger from Phases 3-4, if present
 - EXPECTATIONS.md with causal_upstream/causal_downstream metadata
 - Audit script output (raw data for investigation queries)
 
@@ -26,11 +27,14 @@ Gather every item that needs attention into a single working list:
 |--------|----------------|
 | Phase 3 | All FAIL expectations |
 | Phase 3 | All WARN expectations |
+| Phase 3 | All expert role findings marked confirmed, complemented, conflicted, or unique |
 | Phase 4 | All "Surface PASS, Deep Concern" expectations |
 | Phase 4 | All causal chain observations |
+| Phase 4 | All adjudicated expert disagreements |
 
 Each item enters diagnosis with its expectation ID, current result (FAIL/WARN/PASS),
-severity, and any deep dive annotations.
+severity, role attribution, confidence, cross-check status, and any deep dive
+annotations.
 
 ### Step 2: Build Causal Graph
 
@@ -38,6 +42,7 @@ Construct a directed graph from the causal metadata:
 
 - **Nodes** = expectations that are FAIL, WARN, or Deep Concern
 - **Edges** = `causal_upstream` / `causal_downstream` relationships from expectation metadata
+  plus role-supported causal links from the expert finding matrix
 - **Direction** = upstream → downstream (cause → effect)
 
 Identify **root nodes**: expectations with no upstream dependency that is also
@@ -80,6 +85,8 @@ investigation strategy and fix approach.
 - If trend_query shows declining values → `degrading`
 - If Phase 4 flagged it as "Surface PASS, Deep Concern" → `data_quality` or `false_pass`
 - If PASS but all causal_downstream expectations are FAIL → `false_pass`
+- If expert roles disagree and evidence is not decisive → keep the classification
+  provisional and mark confidence `medium` or `low`
 
 ### Step 4: Assign Priorities
 
@@ -147,12 +154,18 @@ Present the complete diagnosis to the user with:
 Do not proceed to Phase 6 until the user confirms the diagnosis makes sense.
 If the user disagrees with a classification or priority, adjust before continuing.
 
+When expert roles disagree, present the disagreement instead of forcing a false
+consensus. A diagnosis can proceed with a provisional classification only if the
+uncertainty is recorded and the fix prompt includes verification that resolves it.
+
 ## Output Artifacts
 
 1. **Causal graph** — text-based directed graph of failures and their relationships
 2. **Classification table** — every finding with its 5-way classification and evidence
 3. **Prioritized fix list** — P0 through P4 with fix-chain grouping
 4. **Leverage summary** — how many findings each root cause explains
+5. **Role attribution and confidence** — which role raised or confirmed each finding
+6. **Open disagreement list** — unresolved conflicts that affect priority or fix design
 
 ## Gate 5 Exit Checklist
 
@@ -160,7 +173,7 @@ If the user disagrees with a classification or priority, adjust before continuin
   (never_worked / regressed / degrading / data_quality / false_pass)
 - [ ] Causal graph documented (even if it is a simple linear chain or single node)
 - [ ] Priorities assigned: P0 through P4 for every finding
-- [ ] At least one P0 identified if CRITICAL FAILs exist
+- [ ] CRITICAL root-cause failures with downstream leverage are P0; independent CRITICAL failures may be P1 and are explicitly marked independent
 - [ ] Fix-chains mapped: which downstream problems share each root cause
 - [ ] Leverage summary computed: "N root causes → M total findings"
 - [ ] User reviewed the diagnosis and confirmed (or adjustments made per feedback)

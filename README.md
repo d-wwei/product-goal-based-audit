@@ -27,13 +27,13 @@ After 4 rounds of audit-diagnose-fix-verify, Agent Recall reached **A grade (96.
 
 ## What it is
 
-A Claude Code skill — 17 markdown files, ~2,600 lines. No runtime dependencies. No build step. Install it, invoke `/product-goal-based-audit full`, and it walks Claude through 7 phases:
+An agent skill made of markdown workflow files. No runtime dependencies. No build step. Install it, invoke `/product-goal-based-audit full`, and it walks the agent through 7 phases:
 
 **Mine** → **Instrument** → **Audit** → **Deep Dive** → **Diagnose** → **Prescribe** → **Verify**
 
 Each phase has an exit gate. Gates are binary checklists — every item passes or you don't proceed.
 
-Supports 5 project types: backend services, frontend apps, CLI tools, SDK/libraries, and data pipelines. Detection is automatic based on config files, directory structure, and import patterns.
+Supports 5 software project types: backend services, frontend apps, CLI tools, SDK/libraries, and data pipelines. It can also audit non-code artifacts such as specs, test plans, architecture documents, PRDs, and release checklists by treating them as promises to verify.
 
 ## Key features
 
@@ -57,6 +57,12 @@ Every expectation carries metadata for 5 deeper checks:
 
 PASS expectations are analyzed *first*. A surface PASS with a declining trend is more dangerous than an obvious FAIL.
 
+### Expert panel audits
+
+The skill can configure specialist audit roles from the audit goal and artifact set: product/requirements, architecture, engineering, test strategy, security, reliability/operations, performance, data, UX/accessibility, delivery/DevOps, compliance/privacy, documentation/DX, and AI behavior.
+
+When the runtime supports subagents, those roles can run as independent audit passes. If not, the same process can run sequentially. High-risk expectations are duplicate-reviewed, disagreements are recorded in a ledger, and the final report distinguishes confirmed, conflicted, unique, and unsupported findings.
+
 ### CRITICAL blocker rule
 
 Any CRITICAL-severity FAIL caps the grade at C, regardless of raw score. A system that scores 95% but has one broken core feature does not get an A. It gets a C with a note explaining why.
@@ -79,6 +85,7 @@ Max 5 rounds. Rollback trigger on 2 consecutive score drops. Stability exit when
 |-----------|-------------------|-----------|
 | **What gets checked** | What the reviewer thinks of | What the project's own docs promise |
 | **Depth of analysis** | Binary PASS/FAIL per check | Distribution, trend, ratio, status, causal chain |
+| **Review perspective** | One reviewer lens | Configurable expert panel with cross-validation |
 | **Surface PASS detection** | Missed — if it passes, it passes | Flagged — a declining PASS is a future FAIL |
 | **Cumulative metric traps** | "Count > 0? Great, it works" | "Count > 0, but last run was 30 days ago" |
 | **Fix ordering** | Ad hoc, often breaks things | Dependency graph with conflict resolution |
@@ -92,12 +99,12 @@ Max 5 rounds. Rollback trigger on 2 consecutive score drops. Stability exit when
 
 | Phase | Name | What happens | Key deliverable |
 |-------|------|-------------|-----------------|
-| 1 | **Mine** | Reads project docs, code, and config. Extracts design goals as measurable expectations. | `EXPECTATIONS.md` + coverage manifest |
+| 1 | **Mine** | Reads project docs, code, and config. Extracts design goals and configures audit roles. | `EXPECTATIONS.md` + coverage manifest + audit panel |
 | 2 | **Instrument** | Generates an executable audit script from the expectations. Self-tests with dry run. | Audit script + coverage verification |
-| 3 | **Audit** | Runs the script, scores results using weighted formula with CRITICAL blocker rule. | Scored report with grade |
-| 4 | **Deep Dive** | Goes beyond PASS/FAIL. Checks distribution, trends, ratios, status, causal chains. | "Surface PASS, Deep Concern" findings |
-| 5 | **Diagnose** | Builds causal graph of failures. Identifies root causes vs. symptoms. | Prioritized root causes (P0-P4) |
-| 6 | **Prescribe** | Generates structured fix prompts with dependency ordering and conflict resolution. | Fix plan with execution rounds |
+| 3 | **Audit** | Runs the script, scores results, and collects expert role findings. | Scored report + expert finding matrix |
+| 4 | **Deep Dive** | Goes beyond PASS/FAIL. Checks distribution, trends, ratios, status, causal chains, and expert disagreements. | "Surface PASS, Deep Concern" findings |
+| 5 | **Diagnose** | Builds causal graph of failures. Identifies root causes vs. symptoms with role attribution. | Prioritized root causes (P0-P4) |
+| 6 | **Prescribe** | Generates structured fix prompts with dependency ordering, conflict resolution, and expert evidence. | Fix plan with execution rounds |
 | 7 | **Verify** | Re-audits, compares scores, detects regressions, evaluates termination rules. | Comparison report + continue/exit decision |
 
 After Phase 7, the system either exits (success, plateau, max rounds, or rollback) or loops back to Phase 5 for another round.
@@ -141,6 +148,13 @@ SKILL.md (router + red lines + scoring overview)
 ```
 
 The router reads subcommand + project path, detects project state (has expectations? has script? has report?), and enters the appropriate phase. Each phase module is self-contained — it reads its reference files, does its work, checks its gate, and hands off.
+
+Expert-panel references stay on demand:
+
+```
+references/expert-role-taxonomy.md      # role catalog + goal presets
+references/multi-agent-orchestration.md # subagent/sequential cross-validation
+```
 
 ### Design decisions
 
@@ -202,6 +216,8 @@ product-goal-based-audit/
 ├── references/
 │   ├── expectation-template.md       # Canonical format + worked examples
 │   ├── project-type-profiles.md      # Detection signals for 5 project types
+│   ├── expert-role-taxonomy.md       # Expert audit roles + goal presets
+│   ├── multi-agent-orchestration.md  # Subagent/sequential cross-validation
 │   ├── scoring-formula.md            # Weights, grades, CRITICAL blocker logic
 │   ├── deep-dive-framework.md        # 5-check framework with query patterns
 │   ├── fix-dependency-graph.md       # Topological sort + conflict resolution
