@@ -8,6 +8,8 @@
 **Date**: YYYY-MM-DD
 **Audit Period**: YYYY-MM-DD to YYYY-MM-DD
 **Project Type**: [backend-service | frontend-app | cli-tool | sdk-library | data-pipeline]
+**Commitment Scope**: [confirmed | provisional]
+**Audit Report Status**: [trusted | provisional | blocked]
 **Overall Score**: [raw]% (effective: [effective]%)
 **Grade**: [A | B | C | D | F]
 
@@ -21,6 +23,30 @@
 | Warnings            | [N]         |
 | CRITICAL Failures   | [N]         |
 | Coverage            | [X]%        |
+| Weak-Evidence PASS  | [N]         |
+| Open Audit Issues   | [N]         |
+
+## Scope Confirmation
+
+| Field | Value |
+| ----- | ----- |
+| Commitment Review | `{audit_dir}/COMMITMENT_REVIEW.md` |
+| Confirmation Status | [confirmed | provisional | pending] |
+| Confirmed By | [user / role / not yet confirmed] |
+| Confirmed At | [timestamp / not yet confirmed] |
+| Provisional Caveats | [none / list] |
+
+## Audit-of-Audit Review
+
+| Layer | Artifact | Status | Open Issues |
+| ----- | -------- | ------ | ----------- |
+| Commitment Mining | `COMMITMENT_REVIEW.md` | [trusted | provisional | blocked] | [N/list] |
+| Audit Script | `AUDIT_SCRIPT_REVIEW.md` | [trusted | provisional | blocked] | [N/list] |
+| Audit Result | `AUDIT_RESULT_REVIEW.md` | [trusted | provisional | blocked] | [N/list] |
+
+If any layer is `blocked`, the report must not drive diagnosis or
+prescriptions. If any layer is `provisional`, diagnosis or prescriptions require
+explicit user acknowledgement of the recorded risk.
 
 ## CRITICAL Failures
 
@@ -47,6 +73,14 @@ List any expectations whose severity was adjusted by project-type context:
 
 - E-201: Severity raised from MEDIUM to HIGH (project type = backend-service, API response time is critical)
 - E-1001: Severity lowered from HIGH to MEDIUM (project type = cli-tool, accessibility less weighted)
+
+## Weak-Evidence PASS
+
+List PASS results that are not clean enough to trust without Phase 4 deep dive:
+
+| ID | Evidence Gap | Review Source | Phase 4 Action |
+| -- | ------------ | ------------- | -------------- |
+| E-xxx | [missing/stale/single-source/indirect evidence] | `AUDIT_RESULT_REVIEW.md` | deep-dive required |
 
 ## Expert Panel Summary
 
@@ -110,6 +144,8 @@ Display this section when Phase 1 selected active audit roles.
 **Previous Score**: [X]% ([Grade])
 **Current Score**:  [Y]% ([Grade])
 **Delta**: [+/-Z]%
+**Previous Report Status**: [trusted | provisional | blocked]
+**Current Report Status**: [trusted | provisional | blocked]
 
 ## Per-Expectation Delta
 
@@ -135,6 +171,16 @@ Display this section when Phase 1 selected active audit roles.
 | E-201 severity dispute | conflicted | adjudicated | RESOLVED |
 | E-501 evidence gap | open | open | PERSISTENT |
 
+## Audit-of-Audit Delta
+
+| Item | Previous | Current | Status |
+| ---- | -------- | ------- | ------ |
+| Commitment Review | [trusted/provisional/blocked] | [trusted/provisional/blocked] | [UNCHANGED/IMPROVED/REGRESSED] |
+| Script Review | [trusted/provisional/blocked] | [trusted/provisional/blocked] | [UNCHANGED/IMPROVED/REGRESSED] |
+| Result Review | [trusted/provisional/blocked] | [trusted/provisional/blocked] | [UNCHANGED/IMPROVED/REGRESSED] |
+| Weak-Evidence PASS | [N] | [N] | [CLEARED/PERSISTENT/NEW] |
+| Open Audit Issues | [N] | [N] | [CLEARED/PERSISTENT/NEW/ESCALATED] |
+
 ## Iteration History
 
 Round  Score  Grade
@@ -154,7 +200,7 @@ Round  Score  Grade
 
 | Rule          | Condition Met? | Detail                                        |
 | ------------- | -------------- | --------------------------------------------- |
-| SUCCESS       | YES            | Score 100% >= 90%, 0 CRITICAL, stable 2 rounds |
+| SUCCESS       | YES            | Score 100% >= 90%, 0 CRITICAL, stable 2 rounds, current report trusted |
 | ROLLBACK      | NO             | No consecutive drops                           |
 | STABILITY     | NO             | Not 3 consecutive plateaus                     |
 | MAX_ROUNDS    | NO             | Round 3 of 5                                   |

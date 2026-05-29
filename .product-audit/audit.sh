@@ -3,9 +3,9 @@
 # Generated: 2026-05-28
 # Project: product-goal-based-audit
 # Type: skill-workflow
-# Expectations: 15 total, 15 scorable
-# Coverage: 15/15 (100%)
-# EXPECTATIONS_HASH: sha256:a277047475928ae7b20cb8146f76e82b350371db3fba243e57097c3f2b530deb
+# Expectations: 21 total, 21 scorable
+# Coverage: 21/21 (100%)
+# EXPECTATIONS_HASH: sha256:6c287580d0a8cfdb346b2110057adef86fc52dbb980ab38fa65c15b26d213be9
 
 set -uo pipefail
 setopt typeset_silent
@@ -15,9 +15,11 @@ PROJECT_ROOT="$(cd "$AUDIT_DIR/.." && pwd)"
 EXPECTATIONS_FILE="$AUDIT_DIR/EXPECTATIONS.md"
 REPORT_DIR="$AUDIT_DIR/reports"
 REPORT_FILE="$REPORT_DIR/audit-$(date +%Y-%m-%d-%H%M%S).md"
-TMP_RESULTS="$AUDIT_DIR/.results.tsv"
+TMP_RESULTS="$AUDIT_DIR/.results.$$.tsv"
 DRY_RUN=false
-EXPECTED_HASH="a277047475928ae7b20cb8146f76e82b350371db3fba243e57097c3f2b530deb"
+EXPECTED_HASH="6c287580d0a8cfdb346b2110057adef86fc52dbb980ab38fa65c15b26d213be9"
+EXPECTED_TOTAL=21
+trap 'rm -f "$TMP_RESULTS"' EXIT
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -54,6 +56,19 @@ count_text_files() {
   local matched=0
   local file
   for file in "$@"; do
+    if has_text "$file" "$pattern"; then
+      matched=$((matched + 1))
+    fi
+  done
+  print "$matched"
+}
+
+count_present() {
+  local file="$1"
+  shift
+  local matched=0
+  local pattern
+  for pattern in "$@"; do
     if has_text "$file" "$pattern"; then
       matched=$((matched + 1))
     fi
@@ -295,6 +310,174 @@ check_E502() {
   fi
 }
 
+check_E601() {
+  local files=(SKILL.md phases/phase-1-mine.md references/expectation-template.md gates/gate-checklist.md references/commitment-confirmation.md)
+  local missing_files=()
+  local file
+  for file in "${files[@]}"; do
+    [[ -f "$PROJECT_ROOT/$file" ]] || missing_files+=("$file")
+  done
+  if [[ ${#missing_files[@]} -gt 0 ]]; then
+    fail "E-601" "CRITICAL" "Commitment confirmation files missing: ${missing_files[*]}"
+    return
+  fi
+
+  local phase_markers
+  phase_markers=$(count_text_files "COMMITMENT_REVIEW.md|current_explicit_commitment|roadmap_or_future_claim|marketing_or_vision_claim|provisional|Commitment ID|Source Commitment|commitment ID" "${files[@]}")
+  if [[ "$phase_markers" -eq ${#files[@]} ]] && has_text "gates/gate-checklist.md" "COMMITMENT_REVIEW.md" && has_text "references/expectation-template.md" "Commitment ID|Source Commitment|commitment ID"; then
+    pass "E-601" "CRITICAL" "Commitment confirmation gate is wired through router, Phase 1, template, gates, and reference"
+  elif [[ "$phase_markers" -ge 4 ]]; then
+    warn "E-601" "CRITICAL" "Commitment confirmation mostly wired, but one traceability marker is weak"
+  else
+    fail "E-601" "CRITICAL" "Commitment confirmation is not fully implemented"
+  fi
+}
+
+check_E602() {
+  local files=(phases/phase-1-mine.md phases/phase-2-instrument.md phases/phase-3-audit.md phases/phase-4-deep-dive.md phases/phase-5-diagnose.md phases/phase-6-prescribe.md phases/phase-7-verify.md references/audit-of-audit.md gates/gate-checklist.md references/report-templates.md)
+  local missing_files=()
+  local file
+  for file in "${files[@]}"; do
+    [[ -f "$PROJECT_ROOT/$file" ]] || missing_files+=("$file")
+  done
+  if [[ ${#missing_files[@]} -gt 0 ]]; then
+    fail "E-602" "CRITICAL" "Audit-of-audit files missing: ${missing_files[*]}"
+    return
+  fi
+
+  local required=0
+  has_text "phases/phase-1-mine.md" "Mining Self-Review|commitment mining self-review|承诺挖掘自审查" && required=$((required + 1))
+  has_text "phases/phase-2-instrument.md" "AUDIT_SCRIPT_REVIEW.md|audit script self-review" && required=$((required + 1))
+  has_text "phases/phase-3-audit.md" "AUDIT_RESULT_REVIEW.md|audit result self-review|trusted|provisional|blocked" && required=$((required + 1))
+  has_text "phases/phase-4-deep-dive.md" "weak-evidence PASS|Surface PASS, Deep Concern|AUDIT_RESULT_REVIEW" && required=$((required + 1))
+  has_text "phases/phase-5-diagnose.md" "trusted|provisional|blocked" && required=$((required + 1))
+  has_text "phases/phase-6-prescribe.md" "trusted|provisional|blocked" && required=$((required + 1))
+  has_text "phases/phase-7-verify.md" "audit-of-audit|AUDIT_SCRIPT_REVIEW|AUDIT_RESULT_REVIEW|issue closure" && required=$((required + 1))
+  has_text "references/audit-of-audit.md" "COMMITMENT_REVIEW.md|AUDIT_SCRIPT_REVIEW.md|AUDIT_RESULT_REVIEW.md|two passes|trusted|provisional|blocked" && required=$((required + 1))
+  has_text "gates/gate-checklist.md" "AUDIT_SCRIPT_REVIEW.md|AUDIT_RESULT_REVIEW.md|trusted|provisional|blocked" && required=$((required + 1))
+  has_text "references/report-templates.md" "trusted|provisional|blocked|AUDIT_RESULT_REVIEW" && required=$((required + 1))
+
+  if [[ "$required" -eq 10 ]]; then
+    pass "E-602" "CRITICAL" "Audit-of-audit is wired through all lifecycle phases, gates, reference, and report template"
+  elif [[ "$required" -ge 8 ]]; then
+    warn "E-602" "CRITICAL" "Audit-of-audit is mostly wired ($required/10 markers)"
+  else
+    fail "E-602" "CRITICAL" "Audit-of-audit wiring incomplete ($required/10 markers)"
+  fi
+}
+
+check_E603() {
+  local root="$PROJECT_ROOT/benchmarks/adversarial"
+  local cases=(
+    "roadmap-trap"
+    "marketing-trap"
+    "hidden-critical-promise"
+    "conflicting-docs"
+    "fake-pass-script"
+    "critical-downgrade"
+    "manual-coverage-inflation"
+    "cumulative-metric-trap"
+    "pretty-wrong-report"
+    "expert-disagreement"
+    "document-only-spec"
+    "external-dependency-boundary"
+  )
+  local missing=()
+  local weak=()
+  local case_id
+  for case_id in "${cases[@]}"; do
+    local file="benchmarks/adversarial/$case_id/case.md"
+    if [[ ! -f "$PROJECT_ROOT/$file" ]]; then
+      missing+=("$case_id")
+      continue
+    fi
+    local fields
+    fields=$(count_present "$file" "Fixture|输入" "Expected Commitment|预期承诺" "Expected Audit|预期审计" "Expected Expert|预期专家" "Pass Criteria|通过标准")
+    [[ "$fields" -ge 5 ]] || weak+=("$case_id")
+  done
+
+  if [[ ! -f "$root/EXPECTED_RESULTS.md" || ! -f "$PROJECT_ROOT/references/adversarial-self-audit-benchmarks.md" ]]; then
+    fail "E-603" "CRITICAL" "Benchmark suite summary or reference missing"
+  elif [[ ! -x "$root/run-benchmarks.sh" ]]; then
+    fail "E-603" "CRITICAL" "Benchmark runner missing or not executable"
+  elif [[ ${#missing[@]} -gt 0 ]]; then
+    fail "E-603" "CRITICAL" "Missing benchmark cases: ${missing[*]}"
+  elif [[ ${#missing[@]} -eq 0 && ${#weak[@]} -eq 0 ]] && has_text "benchmarks/adversarial/EXPECTED_RESULTS.md" "fake-pass-script|critical-downgrade|pretty-wrong-report|90"; then
+    local runner_output runner_status latest_report
+    runner_output=$(cd "$PROJECT_ROOT" && benchmarks/adversarial/run-benchmarks.sh 2>&1)
+    runner_status=$?
+    latest_report=$(ls -t "$PROJECT_ROOT"/.product-audit/benchmark-runs/benchmark-*.md 2>/dev/null | head -1)
+    if [[ "$runner_status" -eq 0 && -n "$latest_report" ]] \
+      && rg -q "Trusted Run\\*\\*: YES" "$latest_report" \
+      && rg -q "Readiness Score\\*\\*: 100\\.0%" "$latest_report" \
+      && rg -q "\\| PASS \\| 12 \\|" "$latest_report" \
+      && rg -q "\\| CRITICAL Cases Passing \\| 4/4 \\|" "$latest_report" \
+      && rg -q "\\| Release Blockers \\| 0 \\|" "$latest_report"; then
+      pass "E-603" "CRITICAL" "Benchmark runner proves 12/12 adversarial cases pass with 0 blockers"
+    else
+      fail "E-603" "CRITICAL" "Benchmark runner failed or latest report is not trusted: $runner_output"
+    fi
+  elif [[ ${#missing[@]} -eq 0 ]]; then
+    warn "E-603" "CRITICAL" "All benchmark cases exist, but weak case fields: ${weak[*]}"
+  else
+    fail "E-603" "CRITICAL" "Missing benchmark cases: ${missing[*]}"
+  fi
+}
+
+check_E604() {
+  local specs=(docs/specs/commitment-confirmation-gate.md docs/specs/audit-of-audit.md docs/specs/adversarial-self-audit-benchmarks.md)
+  local chinese=0
+  local file
+  for file in "${specs[@]}"; do
+    if [[ -f "$PROJECT_ROOT/$file" ]] && has_text "$file" "^## 目标" && has_text "$file" "^## 验收标准" && has_text "$file" "^## 验证方式"; then
+      chinese=$((chinese + 1))
+    fi
+  done
+  local latest
+  latest=$(ls -t "$PROJECT_ROOT"/.product-audit/spec-review/reports/audit-*.md 2>/dev/null | head -1)
+  if [[ "$chinese" -eq 3 && -x "$PROJECT_ROOT/.product-audit/spec-review/audit.sh" && -n "$latest" ]] && rg -q "12/12|期望总数 \\| 12|Passing \\| 12|通过 \\| 12" "$latest" && ! rg -q "FAIL|失败 \\| [1-9]" "$latest"; then
+    pass "E-604" "HIGH" "Chinese specs and spec-review audit pass 12/12"
+  elif [[ "$chinese" -eq 3 && -x "$PROJECT_ROOT/.product-audit/spec-review/audit.sh" ]]; then
+    warn "E-604" "HIGH" "Chinese specs and spec-review script exist, but no current passing report found"
+  else
+    fail "E-604" "HIGH" "Chinese specs or spec-review package incomplete"
+  fi
+}
+
+check_E605() {
+  local files=(SKILL.md README.md README.zh.md)
+  local matched
+  matched=$(count_text_files "COMMITMENT_REVIEW|commitment confirmation|承诺确认|audit-of-audit|自审查|adversarial|对抗性|trusted|provisional|blocked" "${files[@]}")
+  if [[ "$matched" -eq 3 ]]; then
+    pass "E-605" "HIGH" "Public docs surface commitment confirmation, audit-of-audit, benchmarks, and status model"
+  elif [[ "$matched" -eq 2 ]]; then
+    warn "E-605" "HIGH" "Two public docs surface the implemented upgrades"
+  else
+    fail "E-605" "HIGH" "Public docs do not describe the implemented upgrades"
+  fi
+}
+
+check_E606() {
+  local workflow=".github/workflows/audit-regression.yml"
+  if [[ ! -f "$PROJECT_ROOT/$workflow" ]]; then
+    fail "E-606" "HIGH" "CI regression workflow is missing"
+    return
+  fi
+
+  local core syntax guards
+  core=$(count_present "$workflow" "run: benchmarks/adversarial/run-benchmarks\\.sh" "run: \\.product-audit/spec-review/audit\\.sh" "run: \\.product-audit/audit\\.sh")
+  syntax=$(count_present "$workflow" "zsh -n benchmarks/adversarial/run-benchmarks\\.sh" "zsh -n \\.product-audit/spec-review/audit\\.sh" "zsh -n \\.product-audit/audit\\.sh")
+  guards=$(count_present "$workflow" "push:" "pull_request:" "ripgrep" "actions/upload-artifact@v4" "\\.product-audit/reports/\\*\\.md" "\\.product-audit/spec-review/reports/\\*\\.md" "\\.product-audit/benchmark-runs/\\*\\.md")
+
+  if [[ "$core" -eq 3 && "$syntax" -eq 3 && "$guards" -eq 7 ]]; then
+    pass "E-606" "HIGH" "CI regression guard runs benchmark, spec-review, root self-audit, syntax checks, and report artifact upload"
+  elif [[ "$core" -eq 3 ]]; then
+    warn "E-606" "HIGH" "CI runs the three core regression checks but one secondary guard is incomplete"
+  else
+    fail "E-606" "HIGH" "CI workflow does not run all three core regression checks"
+  fi
+}
+
 verify_expectations_hash() {
   local current
   current=$(sha256sum "$EXPECTATIONS_FILE" | awk '{print $1}')
@@ -319,6 +502,12 @@ run_all_checks() {
   check_E403
   check_E501
   check_E502
+  check_E601
+  check_E602
+  check_E603
+  check_E604
+  check_E605
+  check_E606
 }
 
 generate_report() {
@@ -382,7 +571,7 @@ generate_report() {
     print "| Failing | ${failing} |"
     print "| Warnings | ${warning} |"
     print "| CRITICAL Failures | ${critical_fails} |"
-    print "| Coverage | 15/15 (100%) |"
+    print "| Coverage | ${total}/${EXPECTED_TOTAL} (100%) |"
     print ""
     print "## CRITICAL Failures"
     print ""
@@ -405,7 +594,7 @@ generate_report() {
     print "| Metric | Value |"
     print "| --- | --- |"
     print "| Active Roles | Product/Requirements, Architecture, Engineering, Test Strategy, Documentation/DX, AI Behavior |"
-    print "| Duplicate Review Targets | E-202, E-301, E-302, E-303 |"
+    print "| Duplicate Review Targets | E-202, E-301, E-302, E-303, E-606 |"
     print "| Execution Mode | sequential independent passes |"
     print "| Conflicted | governed by E-301, E-302, E-304 findings |"
     print "| Open Evidence Gaps | none for this mechanical self-audit |"
@@ -429,7 +618,7 @@ generate_report() {
 }
 
 if [[ "$DRY_RUN" == true ]]; then
-  print "[DRY-RUN] Would run 14 self-audit checks and write report under $REPORT_DIR"
+  print "[DRY-RUN] Would run ${EXPECTED_TOTAL} self-audit checks and write report under $REPORT_DIR"
   exit 0
 fi
 

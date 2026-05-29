@@ -1,0 +1,48 @@
+name: Audit Regression
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Benchmark and self-audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh ripgrep
+
+      - name: Check script syntax
+        run: |
+          zsh -n .product-audit/audit.sh
+          zsh -n .product-audit/spec-review/audit.sh
+          zsh -n benchmarks/adversarial/run-benchmarks.sh
+
+      - name: Run adversarial benchmarks
+        run: benchmarks/adversarial/run-benchmarks.sh
+
+      - name: Run spec review audit
+        run: .product-audit/spec-review/audit.sh
+
+      - name: Run product workflow self-audit
+        run: .product-audit/audit.sh
+
+      - name: Upload audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-reports
+          path: |
+            .product-audit/reports/*.md
+            .product-audit/spec-review/reports/*.md
+            .product-audit/benchmark-runs/*.md
+          if-no-files-found: ignore

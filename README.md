@@ -41,7 +41,9 @@ These are the things that make this different from "run a linter and check the b
 
 ### Goal-derived expectations
 
-The skill reads your project's README, DESIGN.md, test files, API routes, and CI config. It extracts what the project *claims* to do, then turns those claims into measurable checkpoints. Not a generic checklist — your project's own promises, turned against it.
+The skill reads your project's README, DESIGN.md, test files, API routes, and CI config. It extracts what the project *claims* to do, classifies each claim as a real current commitment, roadmap item, marketing/vision claim, ambiguous conflict, external dependency, or non-commitment context, then asks the user to confirm the actual commitment scope before final expectations are trusted. Not a generic checklist — your project's own confirmed promises, turned against it.
+
+If the user wants a trial run before confirmation, the audit is marked `provisional` in expectations, reports, and state.
 
 ### Deep Dive beyond PASS/FAIL
 
@@ -62,6 +64,30 @@ PASS expectations are analyzed *first*. A surface PASS with a declining trend is
 The skill can configure specialist audit roles from the audit goal and artifact set: product/requirements, architecture, engineering, test strategy, security, reliability/operations, performance, data, UX/accessibility, delivery/DevOps, compliance/privacy, documentation/DX, and AI behavior.
 
 When the runtime supports subagents, those roles can run as independent audit passes. If not, the same process can run sequentially. High-risk expectations are duplicate-reviewed, disagreements are recorded in a ledger, and the final report distinguishes confirmed, conflicted, unique, and unsupported findings.
+
+### Audit-of-audit
+
+The workflow reviews itself before its results are trusted:
+
+- Phase 1 reviews commitment mining before user confirmation.
+- Phase 2 reviews the generated audit script for missing checks, false PASS risk, severity/Condition loss, dry-run behavior, tamper detection, and scoring bugs.
+- Phase 3 reviews the generated report by independently checking result count, totals, score, grade, CRITICAL blocker status, evidence sufficiency, and confirmed/provisional scope.
+
+Audit outcomes are labelled `trusted`, `provisional`, or `blocked`.
+
+### Adversarial benchmark cases
+
+Workflow upgrades can be validated against adversarial cases under `benchmarks/adversarial/`: roadmap traps, marketing traps, hidden critical promises, conflicting docs, fake PASS scripts, CRITICAL downgrades, manual coverage inflation, cumulative metric traps, pretty but wrong reports, expert disagreement, document-only specs, and external dependency boundaries.
+
+Run the deterministic suite with:
+
+```bash
+benchmarks/adversarial/run-benchmarks.sh
+```
+
+Reports are written under `.product-audit/benchmark-runs/`.
+
+The GitHub Actions workflow in `.github/workflows/audit-regression.yml` runs the adversarial benchmark, the Chinese spec review audit, and the full product workflow self-audit on every push and pull request. Generated reports are uploaded as CI artifacts.
 
 ### CRITICAL blocker rule
 
@@ -99,9 +125,9 @@ Max 5 rounds. Rollback trigger on 2 consecutive score drops. Stability exit when
 
 | Phase | Name | What happens | Key deliverable |
 |-------|------|-------------|-----------------|
-| 1 | **Mine** | Reads project docs, code, and config. Extracts design goals and configures audit roles. | `EXPECTATIONS.md` + coverage manifest + audit panel |
-| 2 | **Instrument** | Generates an executable audit script from the expectations. Self-tests with dry run. | Audit script + coverage verification |
-| 3 | **Audit** | Runs the script, scores results, and collects expert role findings. | Scored report + expert finding matrix |
+| 1 | **Mine** | Reads project docs, code, and config. Extracts commitment candidates, self-reviews them, asks for user confirmation, and configures audit roles. | `COMMITMENT_REVIEW.md` + `EXPECTATIONS.md` + coverage manifest + audit panel |
+| 2 | **Instrument** | Generates an executable audit script from the expectations. Self-tests with dry run and reviews the script. | Audit script + coverage verification + `AUDIT_SCRIPT_REVIEW.md` |
+| 3 | **Audit** | Runs the script, scores results, reviews the report, and collects expert role findings. | Scored report + `AUDIT_RESULT_REVIEW.md` + expert finding matrix |
 | 4 | **Deep Dive** | Goes beyond PASS/FAIL. Checks distribution, trends, ratios, status, causal chains, and expert disagreements. | "Surface PASS, Deep Concern" findings |
 | 5 | **Diagnose** | Builds causal graph of failures. Identifies root causes vs. symptoms with role attribution. | Prioritized root causes (P0-P4) |
 | 6 | **Prescribe** | Generates structured fix prompts with dependency ordering, conflict resolution, and expert evidence. | Fix plan with execution rounds |
@@ -154,6 +180,9 @@ Expert-panel references stay on demand:
 ```
 references/expert-role-taxonomy.md      # role catalog + goal presets
 references/multi-agent-orchestration.md # subagent/sequential cross-validation
+references/commitment-confirmation.md   # commitment classification and user confirmation
+references/audit-of-audit.md            # commitment/script/report self-review
+references/adversarial-self-audit-benchmarks.md # adversarial benchmark cases
 ```
 
 ### Design decisions
@@ -218,6 +247,9 @@ product-goal-based-audit/
 │   ├── project-type-profiles.md      # Detection signals for 5 project types
 │   ├── expert-role-taxonomy.md       # Expert audit roles + goal presets
 │   ├── multi-agent-orchestration.md  # Subagent/sequential cross-validation
+│   ├── commitment-confirmation.md    # Commitment classification + confirmation
+│   ├── audit-of-audit.md             # Audit self-review layers
+│   ├── adversarial-self-audit-benchmarks.md # Benchmark case format + blockers
 │   ├── scoring-formula.md            # Weights, grades, CRITICAL blocker logic
 │   ├── deep-dive-framework.md        # 5-check framework with query patterns
 │   ├── fix-dependency-graph.md       # Topological sort + conflict resolution

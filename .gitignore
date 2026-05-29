@@ -1,5 +1,8 @@
 .assistant/
 .product-audit/.results.tsv
+.product-audit/**/.results*.tsv
 .product-audit/reports/audit-*.md
+.product-audit/**/reports/audit-*.md
+.product-audit/benchmark-runs/benchmark-*.md
 !.product-audit/reports/audit-2026-05-28-231343.md
 !.product-audit/reports/audit-2026-05-29-134836.md

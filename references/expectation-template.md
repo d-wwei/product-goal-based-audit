@@ -5,6 +5,8 @@
 ```
 ### E-{category}{seq}: {Name}
 
+- **Commitment ID**: C-{seq} (from `COMMITMENT_REVIEW.md`)
+- **Confirmation Status**: confirmed | provisional
 - **Expectation**: What SHOULD be true (observable, testable statement)
 - **Measurement**: How to check (command, query, or inspection)
 - **Threshold**:
@@ -28,6 +30,8 @@
 
 ### E-101: Worker Process Health (snapshot)
 
+- **Commitment ID**: C-001
+- **Confirmation Status**: confirmed
 - **Expectation**: All registered worker processes respond to health checks
 - **Measurement**: `curl -sf http://localhost:$PORT/health` for each worker
 - **Threshold**:
@@ -46,6 +50,8 @@
 
 ### E-501: Compilation Pipeline Periodic Runs (incremental)
 
+- **Commitment ID**: C-014
+- **Confirmation Status**: confirmed
 - **Expectation**: Compilation pipeline completes successfully every cycle
 - **Measurement**: Check last pipeline run timestamp and exit status
 - **Threshold**:
@@ -63,6 +69,8 @@
 
 ### E-401: Initial Data Seeding Complete (cumulative)
 
+- **Commitment ID**: C-009
+- **Confirmation Status**: confirmed
 - **Expectation**: Seed data loaded into all required tables
 - **Measurement**: `SELECT table_name, count(*) FROM seed_tables GROUP BY 1`
 - **Threshold**:
@@ -81,6 +89,23 @@
 ---
 
 ## Field Explanations
+
+### Commitment Traceability
+
+`Commitment ID` links each expectation to the confirmed/provisional candidate in
+`COMMITMENT_REVIEW.md`. This field is required so later audit reports can trace
+findings back to the human-reviewed project commitment that authorized them.
+
+Rules:
+- Use one C-ID when one commitment produces one expectation.
+- Use multiple C-IDs only when the expectation intentionally combines confirmed
+  commitments.
+- Do not reference excluded or `needs-decision` candidates.
+- `Confirmation Status: confirmed` means the user confirmed the commitment as
+  current audit scope.
+- `Confirmation Status: provisional` is allowed only when the user explicitly
+  requested a trial run before full confirmation. A final confirmed audit must
+  not contain provisional expectations.
 
 ### Metric Types
 

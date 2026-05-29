@@ -10,11 +10,39 @@ tamper-aware, and handle missing infrastructure gracefully.
 ## Inputs
 
 - `{audit_dir}/EXPECTATIONS.md` (output of Phase 1)
+- `{audit_dir}/COMMITMENT_REVIEW.md` and `{audit_dir}/state.md` (Phase 1 audit-of-audit handoff)
+- `references/audit-of-audit.md` (bounded self-review, status model, recursion limits)
 - `references/scoring-formula.md` (weight table, grade bands, CRITICAL blocker rule)
 - `references/report-templates.md` (audit report format)
 - `references/project-type-profiles.md` (measurement primitives per type)
 
 ## Steps
+
+### Step 0: Verify Commitment Review Handoff
+
+Before generating instrumentation, load `references/audit-of-audit.md` and verify
+that Phase 1's commitment mining review is present.
+
+Required checks:
+- `{audit_dir}/COMMITMENT_REVIEW.md` exists and contains a commitment mining
+  self-review section.
+- The review answers the required commitment questions in
+  `references/audit-of-audit.md`: source-type coverage, source evidence,
+  roadmap/marketing exclusion, vague or conflicting claims, CRITICAL core
+  promise validation, and document-only promise handling.
+- `{audit_dir}/state.md` records `commitment_review.status`.
+- `commitment_review.status` is not `blocked`.
+- Any ambiguous, conflicting, evidence-free, or possibly over-marked CRITICAL
+  commitment was either resolved by the user or carried forward as
+  `provisional` with the exact risk recorded.
+- Document-only commitments remain first-class audit objects; they are not
+  dropped simply because they require manual or non-runtime evidence.
+
+If the commitment review is missing or blocked, do not produce a trusted audit
+script. Return to Phase 1 or perform the missing commitment review before
+continuing. If the user explicitly asks to continue from a `provisional`
+commitment set, record that in `state.md`; all generated script and report
+artifacts inherit provisional status until the issue is resolved.
 
 ### Step 1: Inventory Expectations
 
@@ -152,6 +180,9 @@ Rules for check functions:
   (DB down, endpoint unreachable, file missing). Return `FAIL` with detail
   explaining what was inaccessible, or `INFO` if the check is genuinely not
   applicable in the current environment.
+- A check may return `PASS` only after measuring concrete evidence and recording
+  the evidence source or value. A placeholder, skipped command, unreachable
+  source, or default branch must never return `PASS`.
 - Never let a single check failure crash the entire script (`set +e` within checks,
   restore after).
 - For `--dry-run` mode: replace the actual measurement with a connectivity/accessibility
@@ -227,6 +258,15 @@ Required sections:
 - Conforming / Non-Conforming / Warning lists
 - Recommendations (based on FAIL and WARN results, ordered by severity weight)
 
+Report generation rules:
+- Recalculate totals, coverage, score, raw grade, effective grade, and CRITICAL
+  blocker status from collected result records. Do not hardcode summary numbers.
+- Keep automated, manual, and INFO-only result counts separate in both records
+  and summary output.
+- Recommendations must trace to a real FAIL, WARN, deep evidence gap, or
+  unresolved review issue. Do not generate recommendations from unsupported
+  expert claims.
+
 ### Step 8: Add Dry-Run Support
 
 When `--dry-run` is passed:
@@ -281,21 +321,25 @@ Addresses review finding P0-1 (coverage gap).
 After generating all check functions:
 
 1. Count `N_expected` = number of expectations in `EXPECTATIONS.md`.
-2. Count `N_implemented` = number of `check_E{id}()` functions in the script.
-3. Count manual or INFO-only stubs separately as `N_manual`.
-   This is the manual coverage count, not automated coverage.
-4. Compute:
-   - `automated_coverage = N_implemented / N_expected * 100`
-   - `manual_coverage = N_manual / N_expected * 100`
+2. Count `N_automated` = number of `check_E{id}()` functions that perform an
+   automated measurement and can produce PASS/WARN/FAIL.
+3. Count `N_manual_info` = number of manual-only or INFO-only stubs.
+   This is the documented gap count, not automated coverage.
+   Treat this as `manual coverage` only for human evidence tracking; it is
+   separate from automated coverage and from scored coverage.
+4. Count `N_unimplemented` = expectations with no function or stub.
+5. Compute:
+   - `automated_coverage = N_automated / N_expected * 100`
+   - `manual_info_coverage = N_manual_info / N_expected * 100`
    - `scored_coverage = N_scorable / N_expected * 100`
    Scored coverage is the subset that contributes to the weighted score.
-5. Embed all three stats in the script header:
+6. Embed all three stats in the script header:
    ```
-   # Automated Coverage: {N_implemented}/{N_expected} ({automated_coverage}%)
-   # Manual/INFO Coverage: {N_manual}/{N_expected} ({manual_coverage}%)
+   # Automated Coverage: {N_automated}/{N_expected} ({automated_coverage}%)
+   # Manual/INFO Coverage: {N_manual_info}/{N_expected} ({manual_info_coverage}%)
    # Scored Coverage: {N_scorable}/{N_expected} ({scored_coverage}%)
    ```
-6. If automated coverage < 95%:
+7. If automated coverage < 95%:
    - List each unimplemented expectation with the reason
      (cannot automate, requires external service, manual-only, etc.).
    - These must be documented as manual or INFO stubs:
@@ -336,6 +380,58 @@ Run these validations before declaring the script ready:
    - Manually verify: if all checks FAIL, score = 0%.
    - Manually verify: CRITICAL FAIL + high raw score still results in effective grade C.
 
+### Step 12: Audit Script Self-Review
+
+Before the first trusted audit run, create `{audit_dir}/AUDIT_SCRIPT_REVIEW.md`.
+Use `references/audit-of-audit.md` for the status model and recursion boundary.
+
+Review questions:
+- Does every scorable expectation have an automated check function, or a clearly
+  documented manual evidence requirement that is excluded from automated
+  coverage?
+- Are automated checks, manual checks, and INFO-only checks counted separately?
+- Does each check measure real evidence instead of defaulting to PASS?
+- Do threshold comparisons exactly match the expectation text?
+- Are CRITICAL severities and Condition fields preserved and evaluated at
+  runtime?
+- Does the script fail gracefully when evidence is inaccessible?
+- Does `--dry-run` verify prerequisites and accessibility only, without writing
+  a scored report?
+- Are `EXPECTATIONS_HASH` and `SCRIPT_HASH` recorded for tamper detection?
+- Does report generation recompute totals from result records instead of
+  hardcoding numbers?
+
+Required review sections:
+- Coverage review: `N_expected`, `N_automated`, `N_manual_info`,
+  `N_unimplemented`, and uncovered E-IDs.
+- False PASS review: check functions that can return PASS without measured
+  evidence, plus the remediation.
+- Severity and Condition review: CRITICAL preservation, Condition fallback, and
+  any default-to-highest-severity cases.
+- Dry-run review: prerequisites, accessibility behavior, report suppression,
+  and exit codes.
+- Tamper review: expectations hash, script hash, and mismatch behavior.
+- Scoring review: independent sanity checks for 100%, 0%, WARN half-credit,
+  INFO exclusion, manual exclusion, and CRITICAL blocker cap.
+- Status: `trusted`, `provisional`, or `blocked`, with open issues.
+
+Failure handling:
+- Coverage, threshold, scoring, hash, Condition, or CRITICAL downgrade bugs
+  return to instrumentation before a trusted audit run.
+- A check with false PASS risk marks the corresponding expectation untrusted
+  until fixed; if grade or CRITICAL status could change, set script review status
+  to `blocked`.
+- Manual checks disguised as automated coverage fail the self-review.
+- Hash mismatch requires regeneration or explicit user override recorded in
+  `state.md`.
+- Run one review round by default. Run a second round only for grade-changing,
+  CRITICAL, scope-changing, hash, coverage, or scoring integrity issues. Stop
+  after two rounds unless the user explicitly authorizes more.
+
+Update `{audit_dir}/state.md` with `script_review.status`, `rounds`,
+`AUDIT_SCRIPT_REVIEW.md`, current hashes, open issues, and inherited
+provisional status from commitment review if applicable.
+
 ## Output Artifacts
 
 **Primary**: `{audit_dir}/audit.sh` (or equivalent executable)
@@ -350,10 +446,15 @@ Properties:
 
 **Secondary**: `{audit_dir}/reports/` directory (created by script or pre-created)
 
+**Audit-of-audit**:
+- `{audit_dir}/AUDIT_SCRIPT_REVIEW.md`
+- `{audit_dir}/state.md` updated with `script_review.status` and open issues
+
 ## Gate 2 Exit Checklist
 
 All items must pass before proceeding to Phase 3.
 
+- [ ] Commitment mining self-review handoff checked; no `blocked` commitment review
 - [ ] Audit script exists at `{audit_dir}/audit.sh` (or equivalent)
 - [ ] Script is executable (`chmod +x` applied)
 - [ ] Passes shellcheck or equivalent lint with zero errors
@@ -370,3 +471,7 @@ All items must pass before proceeding to Phase 3.
 - [ ] Conditional severity evaluation implemented for all Condition fields
 - [ ] Report generation follows `references/report-templates.md` format
 - [ ] All check functions produce output in both normal and dry-run modes
+- [ ] `{audit_dir}/AUDIT_SCRIPT_REVIEW.md` produced and recorded in `state.md`
+- [ ] Script review status is `trusted`, or `provisional` with explicit user acknowledgement
+- [ ] No unresolved script review issue can change score, grade, CRITICAL blocker status, or expectation scope
+- [ ] Audit-of-audit recursion limit respected (maximum two rounds unless explicitly overridden)
