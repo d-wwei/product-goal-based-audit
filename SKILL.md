@@ -4,8 +4,10 @@ description: |
   Systematic quality audit for any software project based on design goals.
   Extracts quantifiable expectations from project docs, generates audit scripts,
   runs audits, deep-dives beyond PASS/FAIL, coordinates expert role passes,
-  cross-validates findings, diagnoses root causes, prescribes structured fixes,
-  and verifies closure through iterative re-audit.
+  cross-validates findings, confirms mined commitments with the user, reviews
+  the audit process itself, validates adversarial benchmark cases, diagnoses
+  root causes, prescribes structured fixes, and verifies closure through
+  iterative re-audit.
   Supports: backend services, frontend projects, CLI tools, SDK/libraries,
   data pipelines, specs, test plans, and architecture documents.
   Trigger phrases: "audit this project", "goal-based audit", "product audit",
@@ -18,8 +20,9 @@ argument-hint: "[mine | instrument | audit | deep-dive | diagnose | prescribe | 
 # Product Goal-Based Audit
 
 Systematic quality audit that extracts design expectations from project docs,
-configures expert audit roles, generates executable checks, scores the system,
-cross-validates findings, and drives iterative improvement through
+confirms the project's actual commitments, configures expert audit roles,
+generates executable checks, scores the system, cross-validates findings,
+reviews the audit itself, and drives iterative improvement through
 audit-diagnose-fix-verify cycles.
 
 ## Stance
@@ -51,10 +54,39 @@ PASS/FAIL.
 
 **Audit directory**: Unless the user provides another location, write audit
 artifacts under `{project-path}/.product-audit/`:
+- `.product-audit/COMMITMENT_REVIEW.md`
 - `.product-audit/EXPECTATIONS.md`
 - `.product-audit/audit.sh` or equivalent generated checker
+- `.product-audit/AUDIT_SCRIPT_REVIEW.md`
+- `.product-audit/AUDIT_RESULT_REVIEW.md`
 - `.product-audit/reports/`
 - `.product-audit/state.md` for iteration history, hashes, active roles, and latest report paths
+
+## Commitment Confirmation And Audit Self-Review
+
+Before finalizing expectations, mine commitment candidates into
+`COMMITMENT_REVIEW.md`, classify each claim, self-review the mining result, and
+ask the user to confirm the real current commitments. If the user requests a
+trial audit before confirmation, mark the scope as `provisional` in
+expectations, reports, and state.
+
+Before trusting generated audit infrastructure, review the audit itself:
+- Phase 1: commitment mining self-review
+- Phase 2: `AUDIT_SCRIPT_REVIEW.md`
+- Phase 3: `AUDIT_RESULT_REVIEW.md`
+
+Audit outcomes must be labelled `trusted`, `provisional`, or `blocked`.
+Self-review is adversarial confidence building, not proof of perfect coverage.
+
+## Adversarial Benchmark Mode
+
+Use adversarial benchmark cases when changing the audit workflow or validating
+audit-of-audit behavior. The benchmark suite lives under
+`benchmarks/adversarial/` and must include cases for roadmap traps, marketing
+traps, hidden critical promises, conflicting docs, fake PASS scripts, CRITICAL
+downgrades, manual coverage inflation, cumulative metric traps, pretty but wrong
+reports, expert disagreement, document-only specs, and external dependency
+boundaries.
 
 ## Expert Panel Mode
 
@@ -85,6 +117,8 @@ Expert panel outputs are evidence, not decoration:
 6. **No silent CRITICAL downgrades** — A CRITICAL severity cannot become INFO without an explicit Condition field.
 7. **No cumulative-only traps** — Expectations for ongoing operations must use `incremental` metric type, not `cumulative`.
 8. **No unbounded iteration** — Maximum 5 audit-fix rounds without explicit user override.
+9. **No unconfirmed commitment scope** — Final expectations require user-confirmed commitments or visible `provisional` status.
+10. **No trusted audit without audit-of-audit** — Script and report self-reviews must pass before diagnosis or prescriptions rely on a report.
 
 ## Scoring Overview
 
@@ -96,10 +130,12 @@ Expert panel outputs are evidence, not decoration:
 
 ## Acceptance Criteria
 
-1. Generated EXPECTATIONS.md covers all extractable design goals (coverage manifest produced)
-2. Audit script runs without errors on first invocation and produces a scored report
-3. After 1-3 fix rounds, measurable score improvement with no undetected regressions
-4. All 12 review findings from the original brief are addressed (see Finding Map below)
+1. Generated EXPECTATIONS.md covers confirmed extractable commitments (coverage manifest produced)
+2. Commitment confirmation is recorded, or the audit is visibly marked `provisional`
+3. Audit script runs without errors on first invocation and produces a scored report
+4. Script and result self-reviews pass before diagnosis or prescriptions trust the report
+5. After 1-3 fix rounds, measurable score improvement with no undetected regressions
+6. All 12 review findings from the original brief are addressed (see Finding Map below)
 
 ## Phase Modules (Lazy-Loaded)
 
@@ -123,6 +159,9 @@ When entering a phase, Read the corresponding file **before** executing any phas
 | `references/project-type-profiles.md` | Phase 1: classifying project type |
 | `references/expert-role-taxonomy.md` | Phase 1: selecting audit roles; Phase 3-4: role packets |
 | `references/multi-agent-orchestration.md` | Phase 3-4: subagent or sequential independent audit passes |
+| `references/commitment-confirmation.md` | Phase 1: claim classification, user confirmation, provisional scope |
+| `references/audit-of-audit.md` | Phase 1-3: commitment, script, and report self-review |
+| `references/adversarial-self-audit-benchmarks.md` | Workflow changes: benchmark case design and release blockers |
 | `references/scoring-formula.md` | Phase 3: computing scores |
 | `references/deep-dive-framework.md` | Phase 4: structuring deep analysis |
 | `references/fix-dependency-graph.md` | Phase 6: ordering fixes |

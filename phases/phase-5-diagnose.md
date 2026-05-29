@@ -11,13 +11,34 @@ This phase finds those root causes.
 
 ## Inputs
 
-- Phase 3 audit report (FAIL/WARN results with scores)
+- Phase 3 audit report (FAIL/WARN results with scores), only if `trusted` or
+  explicitly accepted as `provisional`
+- `{audit_dir}/AUDIT_RESULT_REVIEW.md` and `{audit_dir}/state.md`
 - Phase 4 deep dive analysis ("Surface PASS, Deep Concern" + causal chains)
 - Expert finding matrix and disagreement ledger from Phases 3-4, if present
 - EXPECTATIONS.md with causal_upstream/causal_downstream metadata
 - Audit script output (raw data for investigation queries)
+- `references/audit-of-audit.md` (report trust status and evidence rules)
 
 ## Steps
+
+### Step 0: Enforce Report Trust Boundary
+
+Load `references/audit-of-audit.md`, `{audit_dir}/state.md`, and
+`{audit_dir}/AUDIT_RESULT_REVIEW.md` before collecting findings.
+
+- If `latest_report_status = trusted`, proceed.
+- If `latest_report_status = provisional`, ask the user to explicitly accept
+  the recorded risks for diagnosis and write that acceptance to `state.md` under
+  `explicit_provisional_acceptance.diagnose`. Diagnosis output must keep the
+  provisional caveats attached to affected classifications and priorities.
+- If `latest_report_status = blocked`, stop. Return to Phase 2, Phase 3, or
+  Phase 4 to resolve the blocking issue before diagnosing product causes.
+
+Only use evidence that is confirmed, complemented, unique with sufficient
+evidence, or adjudicated after conflict. Unsupported expert findings and
+unsupported recommendations may be listed as investigation leads, but they must
+not become root causes, priorities, or fix-chain inputs.
 
 ### Step 1: Collect All Findings
 
@@ -27,7 +48,7 @@ Gather every item that needs attention into a single working list:
 |--------|----------------|
 | Phase 3 | All FAIL expectations |
 | Phase 3 | All WARN expectations |
-| Phase 3 | All expert role findings marked confirmed, complemented, conflicted, or unique |
+| Phase 3 | Expert role findings marked confirmed, complemented, adjudicated-conflicted, or evidence-supported unique |
 | Phase 4 | All "Surface PASS, Deep Concern" expectations |
 | Phase 4 | All causal chain observations |
 | Phase 4 | All adjudicated expert disagreements |
@@ -35,6 +56,13 @@ Gather every item that needs attention into a single working list:
 Each item enters diagnosis with its expectation ID, current result (FAIL/WARN/PASS),
 severity, role attribution, confidence, cross-check status, and any deep dive
 annotations.
+
+Do not collect:
+- Results from a `blocked` report.
+- Unsupported expert findings as diagnosis facts.
+- Recommendations that do not trace to FAIL, WARN, weak-evidence PASS, Deep
+  Concern, or an explicitly recorded evidence gap.
+- Weak-evidence PASS items that Phase 4 cleared with strong evidence.
 
 ### Step 2: Build Causal Graph
 
@@ -157,6 +185,8 @@ If the user disagrees with a classification or priority, adjust before continuin
 When expert roles disagree, present the disagreement instead of forcing a false
 consensus. A diagnosis can proceed with a provisional classification only if the
 uncertainty is recorded and the fix prompt includes verification that resolves it.
+If the source report is provisional, the diagnosis must state which findings,
+classifications, priorities, or causal links depend on provisional evidence.
 
 ## Output Artifacts
 
@@ -166,9 +196,15 @@ uncertainty is recorded and the fix prompt includes verification that resolves i
 4. **Leverage summary** — how many findings each root cause explains
 5. **Role attribution and confidence** — which role raised or confirmed each finding
 6. **Open disagreement list** — unresolved conflicts that affect priority or fix design
+7. **Trust boundary note** — whether the diagnosis used a trusted report or an
+   explicitly accepted provisional report, with residual audit-of-audit risks
 
 ## Gate 5 Exit Checklist
 
+- [ ] `state.md` and `AUDIT_RESULT_REVIEW.md` were checked before diagnosis
+- [ ] Diagnosis used a `trusted` report, or explicit provisional acceptance was recorded
+- [ ] No `blocked` report was used
+- [ ] Unsupported expert findings were excluded from root causes, priorities, and fix-chains
 - [ ] Every FAIL, WARN, and Deep Concern finding has a classification
   (never_worked / regressed / degrading / data_quality / false_pass)
 - [ ] Causal graph documented (even if it is a simple linear chain or single node)
@@ -176,4 +212,5 @@ uncertainty is recorded and the fix prompt includes verification that resolves i
 - [ ] CRITICAL root-cause failures with downstream leverage are P0; independent CRITICAL failures may be P1 and are explicitly marked independent
 - [ ] Fix-chains mapped: which downstream problems share each root cause
 - [ ] Leverage summary computed: "N root causes → M total findings"
+- [ ] Provisional classifications and residual audit-of-audit risks are explicitly marked
 - [ ] User reviewed the diagnosis and confirmed (or adjustments made per feedback)

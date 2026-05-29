@@ -54,7 +54,9 @@
 
 ### 1. 从项目自身提取预期
 
-不套通用 checklist。从你的 README、设计文档、测试用例、API 路由、CI 配置中挖掘设计目标，转化为可量化的 Expectation。
+不套通用 checklist。从你的 README、设计文档、测试用例、API 路由、CI 配置中挖掘设计目标，先把 claim 分类成当前承诺、隐含承诺、已交付 changelog 承诺、条件承诺、外部依赖、未来 roadmap、营销愿景、含糊冲突 claim 或非承诺上下文，再让用户确认真正的当前承诺，最后转化为可量化的 Expectation。
+
+如果用户想先试跑，审计会在 expectations、reports、state 中明确标记为 `provisional`，不会伪装成已确认范围。
 
 每条 Expectation 长这样：
 
@@ -122,7 +124,31 @@ Skill 会根据审计目标和项目材料配置专家角色：
 
 如果运行环境支持 subagents，这些角色可以并行做独立审计；如果不支持，就按同样规则顺序执行独立审计。CRITICAL 或证据模糊的项目会被多个角色重复审计，最后输出 finding matrix、disagreement ledger 和整合后的风险排序。
 
-### 4. CRITICAL 一票否决
+### 4. Audit-of-audit 自审查
+
+审计流程会先审自己，再让用户信任结果：
+
+- 第 1 阶段审查承诺挖掘：有没有漏扫、误把 roadmap 当当前承诺、CRITICAL 是否过度。
+- 第 2 阶段审查审计脚本：有没有漏检查、假 PASS、阈值错实现、Condition 丢失、dry-run 或防篡改问题。
+- 第 3 阶段审查审计报告：独立重算 totals、score、grade、CRITICAL blocker，检查证据是否支撑结论。
+
+审计结果会标记为 `trusted`、`provisional` 或 `blocked`。
+
+### 5. 对抗性 Benchmark
+
+修改 workflow 后，可以用 `benchmarks/adversarial/` 下的 case 做回归验证：roadmap 陷阱、营销话术陷阱、隐藏 CRITICAL 承诺、文档冲突、假 PASS 脚本、CRITICAL 降级、人工覆盖率膨胀、累计指标陷阱、漂亮但错误的报告、专家分歧、document-only spec、外部依赖边界。
+
+运行方式：
+
+```bash
+benchmarks/adversarial/run-benchmarks.sh
+```
+
+报告会写到 `.product-audit/benchmark-runs/`。
+
+`.github/workflows/audit-regression.yml` 会在每次 push 和 PR 时自动运行对抗性 benchmark、中文 spec-review 审计和完整 workflow 自审计，并把生成的报告上传为 CI artifact。
+
+### 6. CRITICAL 一票否决
 
 任何 CRITICAL 级 FAIL 直接把 Grade 封顶在 C。
 
@@ -134,13 +160,13 @@ Score: 87.0% (Raw: B | Effective: C due to 1 CRITICAL FAIL)
 
 评分公式：CRITICAL=3x, HIGH=2x, MEDIUM=1x, LOW=0.5x。PASS 拿满分，WARN 拿一半，FAIL 是 0。
 
-### 5. 覆盖率门控
+### 7. 覆盖率门控
 
 审计脚本必须覆盖 >= 95% 的预期定义。
 
 杜绝这种情况：定义了 26 个检查点但只实现了 16 个，剩下 10 个没人检查，然后报告说"16/16 全绿，100%"。这正是 Agent Recall 第一版审计暴露的问题。
 
-### 6. 修复依赖图
+### 8. 修复依赖图
 
 每个修复声明 `depends_on` 和 `conflicts_with`，拓扑排序生成执行轮次：
 
@@ -154,7 +180,7 @@ Fix-005  [depends_on: 003,004] → 第 3 轮
 
 有冲突的修复不能并行——高优先级先执行，低优先级在更新后的文件上重新生成。
 
-### 7. 有限迭代
+### 9. 有限迭代
 
 最多 5 轮。5 条终止规则按顺序判定：
 
@@ -184,9 +210,9 @@ Fix-005  [depends_on: 003,004] → 第 3 轮
 
 | 阶段 | 名称 | 交付物 | 关键门控 |
 |------|------|--------|---------|
-| 1 | 挖掘 (Mine) | EXPECTATIONS.md + 覆盖率清单 + 审计专家组 | 每条都有 Metric Type；无 ">0 陷阱"；覆盖率 >= 80% |
-| 2 | 生成脚本 (Instrument) | 可执行的审计脚本 | 覆盖率 >= 95%；dry-run 通过；shellcheck 零错误 |
-| 3 | 审计 (Audit) | 评分报告 + 专家 finding matrix | 脚本执行无错误；CRITICAL blocker 规则已评估 |
+| 1 | 挖掘 (Mine) | COMMITMENT_REVIEW.md + EXPECTATIONS.md + 覆盖率清单 + 审计专家组 | 承诺已确认或显式 provisional；每条都有 Metric Type；无 ">0 陷阱" |
+| 2 | 生成脚本 (Instrument) | 可执行的审计脚本 + AUDIT_SCRIPT_REVIEW.md | 覆盖率 >= 95%；dry-run 通过；脚本自审查通过 |
+| 3 | 审计 (Audit) | 评分报告 + AUDIT_RESULT_REVIEW.md + 专家 finding matrix | 脚本执行无错误；结果自审查通过；CRITICAL blocker 已评估 |
 | 4 | 深度分析 (Deep Dive) | "Surface PASS, Deep Concern" 发现 + 分歧记录 | 每条 Expectation 至少 1 个维度分析；先分析 PASS |
 | 5 | 根因诊断 (Diagnose) | 因果图 + 专家归因 + 优先级排序 | 每个发现都有 5 类分类；因果图已建立 |
 | 6 | 开修复方 (Prescribe) | 结构化修复方案 + 专家证据 + 依赖图 | 无环依赖；拓扑排序生成执行轮次 |
@@ -250,6 +276,9 @@ references/
   project-type-profiles.md        # 5 种项目类型的检测信号和审计范围
   expert-role-taxonomy.md         # 专家审计角色和目标预设
   multi-agent-orchestration.md    # subagent / 顺序独立审计与交叉验证
+  commitment-confirmation.md      # 承诺分类、用户确认、provisional 范围
+  audit-of-audit.md               # 承诺/脚本/报告三层自审查
+  adversarial-self-audit-benchmarks.md # 对抗性 benchmark case 和发布 blocker
   scoring-formula.md              # 评分公式、权重、CRITICAL blocker 规则
   deep-dive-framework.md          # 5 维分析框架和查询模式
   fix-dependency-graph.md         # 修复依赖图和拓扑排序算法

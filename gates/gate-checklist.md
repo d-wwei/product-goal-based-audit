@@ -7,7 +7,12 @@ Each gate is also defined inline at the bottom of its phase file — this file i
 
 ## Gate 1: Mine → Instrument
 
+- [ ] `COMMITMENT_REVIEW.md` exists in `{audit_dir}/`
+- [ ] Commitment candidates are classified as current explicit, current implicit, shipped changelog, conditional, external dependency, roadmap/future, marketing/vision, ambiguous/conflicting, or non-commitment context
+- [ ] Commitment mining self-review completed for completeness, evidence legitimacy, freshness, classification, conflicts, and CRITICAL criticality
+- [ ] User confirmed current commitments and CRITICAL assignments, or the audit scope is explicitly marked `provisional`
 - [ ] `EXPECTATIONS.md` exists in `{audit_dir}/`
+- [ ] Every expectation traces to one or more confirmed commitment IDs, or is marked provisional with rationale
 - [ ] Every expectation follows canonical template (all required fields present)
 - [ ] Every expectation has Metric Type set (snapshot / incremental / cumulative)
 - [ ] No ongoing operation uses `cumulative` metric type (the ">0 Trap" check)
@@ -39,6 +44,7 @@ Each gate is also defined inline at the bottom of its phase file — this file i
 - [ ] Conditional severity evaluation implemented for all Condition fields
 - [ ] Report format follows `references/report-templates.md`
 - [ ] All check functions produce output in both normal and dry-run modes
+- [ ] `AUDIT_SCRIPT_REVIEW.md` exists and verifies coverage, false-PASS risk, threshold fidelity, severity/Condition preservation, dry-run behavior, tamper detection, and scoring/report generation
 
 ---
 
@@ -54,6 +60,8 @@ Each gate is also defined inline at the bottom of its phase file — this file i
 - [ ] Every CRITICAL FAIL highlighted in Executive Summary
 - [ ] Conditional severities evaluated and reflected in score
 - [ ] EXPECTATIONS.md hash check passed (or mismatch acknowledged)
+- [ ] `AUDIT_RESULT_REVIEW.md` exists and independently verifies result count, totals, score, grade, CRITICAL blocker status, evidence sufficiency, and confirmed/provisional scope
+- [ ] Audit report status is labelled `trusted`, `provisional`, or `blocked`
 - [ ] User informed of results
 
 ---
@@ -65,6 +73,7 @@ Each gate is also defined inline at the bottom of its phase file — this file i
 - [ ] Deep dive performed on ALL expectations with Deep Dive Metadata
 - [ ] At least one check (distribution/trend/ratio/status/causal) per expectation
 - [ ] "Surface PASS, Deep Concern" findings listed as separate category
+- [ ] Weak-evidence PASS results from audit result self-review are included as Deep Concern candidates
 - [ ] Causal chains documented where metadata exists
 - [ ] Findings contradicting surface scores explicitly highlighted
 - [ ] No expectation with Deep Dive Metadata skipped without documented reason
@@ -80,6 +89,7 @@ Each gate is also defined inline at the bottom of its phase file — this file i
 - [ ] Fix-chains mapped (which downstream problems share each root cause)
 - [ ] Leverage summary computed ("N root causes → M total findings")
 - [ ] User reviewed and confirmed diagnosis
+- [ ] Diagnosis is based only on `trusted` reports, or explicitly marked `provisional` reports with unresolved risks
 
 ---
 
@@ -92,6 +102,7 @@ Each gate is also defined inline at the bottom of its phase file — this file i
 - [ ] Conflict resolutions documented for all `conflicts_with` pairs
 - [ ] Global constraints present (audit infrastructure read-only, regression priority)
 - [ ] Complete prescription document assembled
+- [ ] Prescriptions do not rely on `blocked` audit reports
 
 ---
 
@@ -102,6 +113,7 @@ Each gate is also defined inline at the bottom of its phase file — this file i
 - [ ] Comparison report generated (FIXED / IMPROVED / REGRESSED / PERSISTENT / UNCHANGED per expectation)
 - [ ] Regressions identified, highlighted, and prioritized above persistent failures
 - [ ] Iteration history updated with new row
+- [ ] Audit-of-audit issue closure compared across verification rounds
 - [ ] Termination rule evaluated in order: SUCCESS → ROLLBACK → STABILITY → MAX_ROUNDS
 - [ ] Decision documented: EXIT (which rule) or CONTINUE (to which phase)
 - [ ] User informed of results and next steps

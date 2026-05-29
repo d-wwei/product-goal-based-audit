@@ -15,8 +15,10 @@ newly broken functionality.
 - Audit script (same as Phase 3 — must be unmodified)
 - EXPECTATIONS.md (must be unmodified)
 - Previous audit report(s) (baseline for comparison)
+- `{audit_dir}/AUDIT_RESULT_REVIEW.md` and `{audit_dir}/state.md`
 - Previous expert finding matrix and disagreement ledger, if present
 - Iteration history (if this is Round 2+)
+- `references/audit-of-audit.md` (trust status, recursion limits, open issue closure)
 - `references/iteration-bounds.md` (5 termination rules)
 - `references/report-templates.md` (comparison report format)
 
@@ -40,9 +42,19 @@ Before running the audit, verify the measurement instruments are untouched.
    - Verify the project is in a runnable state (no build errors, dependencies installed)
    - If the audit script requires a running service, confirm it is up
 
+4. **Check audit-of-audit state**:
+   - Load `references/audit-of-audit.md`, `{audit_dir}/state.md`, and the latest
+     `{audit_dir}/AUDIT_RESULT_REVIEW.md`.
+   - If the prior baseline was `blocked`, do not verify product fixes as
+     successful until the blocking audit issue has been resolved.
+   - Carry forward all open commitment, script, and result review issues so the
+     comparison report can show whether they were closed, persisted, or newly
+     introduced.
+
 If both hashes match, proceed silently. If either changed and user approves
 the new version, record the new hash as the updated baseline and note the
-change in the iteration history.
+change in the iteration history. If a hash changed, rerun the relevant
+audit-of-audit layer before trusting the verification result.
 
 ### Step 2: Run Audit Script
 
@@ -80,6 +92,8 @@ Format the comparison report per `references/report-templates.md`:
 - Regression alerts section (REGRESSED items highlighted, with likely cause)
 - Expert finding delta: resolved, still disputed, newly disputed, unsupported
 - Score delta and grade change
+- Audit-of-audit delta: closed, persistent, and new commitment/script/result
+  review issues; previous and current `latest_report_status`
 
 ### Step 4: Check for Regressions
 
@@ -129,14 +143,56 @@ Round  Score  Grade
 
 Each block represents 10%. Fill proportionally to score.
 
-### Step 6: Evaluate Termination Rules
+### Step 6: Verify Audit-of-Audit Closure
+
+After the verification audit produces a current report, rerun the Phase 3 audit
+result self-review for that report and update `{audit_dir}/AUDIT_RESULT_REVIEW.md`
+and `{audit_dir}/state.md`.
+
+Compare audit-of-audit state against the previous round:
+
+| Status | Definition |
+|--------|------------|
+| **AOO_CLOSED** | An open commitment, script, or result review issue is now resolved |
+| **AOO_PERSISTENT** | The same audit-of-audit issue remains open |
+| **AOO_NEW** | The verification round introduced a new audit-of-audit issue |
+| **AOO_ESCALATED** | An issue moved from provisional to blocked, or now affects grade, CRITICAL status, or scope |
+
+Rules:
+- Product score improvement does not count as final success while
+  `latest_report_status` is `provisional` or `blocked`.
+- If script or expectations hashes changed, rerun Phase 2 script self-review
+  before comparing reports. A comparison across changed instruments is
+  provisional unless the user explicitly accepts the new baseline.
+- If deep dive cleared weak-evidence PASS items, remove them from
+  `state.md`; if new weak-evidence PASS items appear, send them to Phase 4.
+- If a verification report has inconsistent totals, wrong blocker status,
+  unsupported recommendations, or missing expectations, mark it `blocked` and
+  return to Phase 2 or Phase 3 before continuing the fix loop.
+
+Add an audit-of-audit section to the comparison report:
+
+```markdown
+## Audit-of-Audit Delta
+
+Previous report status: {trusted|provisional|blocked}
+Current report status: {trusted|provisional|blocked}
+
+| Issue | Previous | Current | Delta | Action |
+|---|---|---|---|---|
+| weak PASS E-201 | open | cleared | AOO_CLOSED | none |
+| score recomputation | clear | mismatch | AOO_NEW | return to Phase 3 |
+```
+
+### Step 7: Evaluate Termination Rules
 
 Load `references/iteration-bounds.md`. Evaluate the 5 termination rules **in order**.
 First match wins — do not evaluate further rules after a match.
 
 #### Rule 1: SUCCESS
 - **Condition**: Score >= 90% AND 0 CRITICAL FAILs AND score stable (change <= +/-2%)
-  for 2 consecutive rounds
+  for 2 consecutive rounds AND `latest_report_status = trusted` AND no open
+  grade-changing or scope-changing audit-of-audit issues remain
 - **Action**: Exit the audit-fix loop
 - **Report**: "Audit passed. Grade {G} confirmed across 2 stable rounds.
   Final score: {X}%. {N} expectations evaluated, all CRITICAL items resolved."
@@ -171,13 +227,15 @@ First match wins — do not evaluate further rules after a match.
 
 #### No Rule Triggered
 - **Action**: Proceed to next round. Return to Phase 4 (Deep Dive) or Phase 5
-  (Diagnose) depending on whether new deep dive analysis is needed.
+  (Diagnose) depending on whether new deep dive analysis is needed. Return to
+  Phase 2 or Phase 3 first if audit-of-audit issues block trust in the current
+  report.
 - **Report**: "Round {N} complete. Score: {X}% (Grade {G}), {net_change} net change.
   {M} issues remain. Proceeding to next round."
 - **User confirmation**: Ask user to confirm before re-entering the cycle.
   Do not auto-proceed.
 
-### Step 7: Present Results
+### Step 8: Present Results
 
 Show the user a complete summary:
 
@@ -186,7 +244,9 @@ Show the user a complete summary:
 3. **Iteration history** — full table with ASCII trend chart
 4. **Expert-panel delta** — whether confirmed findings, disagreements, and open
    evidence gaps were resolved
-5. **Termination evaluation** — which rule was evaluated and result:
+5. **Audit-of-audit delta** — previous/current report status, closed issues,
+   persistent issues, and new or escalated self-review issues
+6. **Termination evaluation** — which rule was evaluated and result:
 
 ```
 | Rule          | Condition Met? | Detail                                  |
@@ -200,7 +260,7 @@ Show the user a complete summary:
 Decision: CONTINUE — proceed to Round 2
 ```
 
-5. **Next steps**: What happens next (continue to Phase 4/5, or exit with final report)
+7. **Next steps**: What happens next (continue to Phase 2/3/4/5, or exit with final report)
 
 ## Output Artifacts
 
@@ -209,15 +269,22 @@ Decision: CONTINUE — proceed to Round 2
 3. **Regression analysis** — detailed breakdown of any regressions with likely causes
 4. **Updated iteration history** — table with new row and ASCII trend
 5. **Termination evaluation** — which rule applies and the resulting decision
+6. **Updated audit-of-audit state** — current trusted/provisional/blocked status,
+   weak-evidence PASS list, and closed/persistent/new self-review issues
 
 ## Gate 7 Exit Checklist
 
 - [ ] Pre-verification checks passed (audit script and EXPECTATIONS.md integrity)
+- [ ] `state.md`, `AUDIT_RESULT_REVIEW.md`, and `references/audit-of-audit.md` were checked
 - [ ] Verification audit ran successfully (no script errors)
 - [ ] Comparison report generated with per-expectation delta
   (FIXED / REGRESSED / PERSISTENT / IMPROVED / UNCHANGED)
+- [ ] Comparison report includes audit-of-audit delta
+  (AOO_CLOSED / AOO_PERSISTENT / AOO_NEW / AOO_ESCALATED)
 - [ ] Regressions identified, highlighted, and prioritized above persistent failures
 - [ ] Iteration history updated with new row (Round, Date, Score, Grade, Fixed, Regressed, Net)
+- [ ] Current report result self-review reran after verification audit
+- [ ] Product score and audit-of-audit open issues were both considered before declaring success
 - [ ] Termination rule evaluated in order (SUCCESS → ROLLBACK → STABILITY → MAX_ROUNDS)
 - [ ] Decision documented: EXIT (which rule) or CONTINUE (to which phase)
 - [ ] User informed of results, regressions, and next steps

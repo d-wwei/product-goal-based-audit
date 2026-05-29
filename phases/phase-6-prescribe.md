@@ -14,14 +14,35 @@ try/finally block that calls `this.cleanup()` and verify with
 
 ## Inputs
 
-- Phase 5 diagnosis (causal graph, classifications, priorities, fix-chains)
+- Phase 5 diagnosis (causal graph, classifications, priorities, fix-chains),
+  generated from a `trusted` report or explicitly accepted `provisional` report
+- `{audit_dir}/AUDIT_RESULT_REVIEW.md` and `{audit_dir}/state.md`
 - EXPECTATIONS.md with measurement queries and thresholds
 - `references/fix-dependency-graph.md` (dependency schema and topological sort)
+- `references/audit-of-audit.md` (report trust status and evidence rules)
 - Expert finding matrix, role attribution, and disagreement ledger from Phases 3-5
 - Audit script and raw output (for current data values)
 - Project source code (for investigation paths)
 
 ## Steps
+
+### Step 0: Enforce Prescription Trust Boundary
+
+Load `references/audit-of-audit.md`, `{audit_dir}/state.md`, and the Phase 5
+diagnosis before generating fix prompts.
+
+- If `latest_report_status = trusted`, proceed.
+- If `latest_report_status = provisional`, proceed only if the user explicitly
+  accepted provisional use for prescriptions and `state.md` records
+  `explicit_provisional_acceptance.prescribe = true`.
+- If `latest_report_status = blocked`, stop. A blocked report cannot drive fix
+  prompts because it may encode wrong priorities, wrong root causes, or wrong
+  measurement targets.
+
+Each fix prompt must trace to trusted diagnosis evidence. Provisional findings
+may be included only when the prompt also contains verification that resolves
+the uncertainty. Unsupported findings remain investigation notes, not prescribed
+fixes.
 
 ### Step 1: Load Dependency Framework
 
@@ -48,7 +69,9 @@ WHERE status = 'completed' returned 3 out of 127 total sessions (2.4%)"}
 Include confirming roles, conflicting roles, confidence, and adjudication.
 Example: "Security and Engineering independently confirmed E-701. Architecture
 disagreed on severity; adjudication kept CRITICAL because the auth path blocks
-the core user promise."}
+the core user promise."
+If the source diagnosis is provisional, include the exact residual
+audit-of-audit risk and how this fix's verification will resolve or contain it.}
 
 ### Target
 {Quantitative target value with the specific threshold from EXPECTATIONS.md.
@@ -159,6 +182,11 @@ Append a constraints section that applies to ALL fix execution:
 5. **Tamper detection**: Before running verification, check that audit script and
    EXPECTATIONS.md hashes match their pre-fix values. If changed, WARN and ask
    user whether to proceed with new version or revert.
+
+6. **Trust boundary**: Do not modify diagnosis, report, script, expectations, or
+   audit-of-audit artifacts to make a fix look successful. If a fix reveals that
+   an audit result was wrong, return to Phase 2 or Phase 3 and rerun the relevant
+   self-review instead of editing the report by hand.
 ```
 
 ### Step 6: Generate Prescription Document
@@ -170,9 +198,11 @@ Assemble the complete prescription as a single document with these sections:
 
 ## Background
 - Current score: {X}% | Grade: {G}
+- Audit report status: {trusted | provisional}
 - CRITICAL failures: {N}
 - Total findings: {N} (from {M} root causes)
 - Key insight from deep dive: {1-sentence summary}
+- Residual audit-of-audit risks: {none | list provisional risks and required verification}
 
 ## Required Reading
 - EXPECTATIONS.md (defines all thresholds and measurement methods)
@@ -218,9 +248,14 @@ Assemble the complete prescription as a single document with these sections:
 3. **Conflict resolution log** — how conflicting fixes were sequenced
 4. **Role evidence trace** — which expert findings each fix addresses
 5. **Complete prescription document** — all of the above assembled in execution order
+6. **Trust trace** — report status, provisional acceptances, and unresolved
+   audit-of-audit risks carried into verification
 
 ## Gate 6 Exit Checklist
 
+- [ ] `state.md` and `AUDIT_RESULT_REVIEW.md` were checked before generating prescriptions
+- [ ] Prescriptions used a `trusted` report, or explicit provisional prescription acceptance was recorded
+- [ ] No `blocked` report or unsupported finding was used as a fix source
 - [ ] Every diagnosed finding (from Phase 5) has a structured fix prompt
 - [ ] All 6 sections present in every fix prompt (Current Data, Target, Investigation Path,
   Fix Approach, Verification, Dependencies)
@@ -231,3 +266,4 @@ Assemble the complete prescription as a single document with these sections:
 - [ ] Global constraints section present (audit infrastructure read-only, regression priority)
 - [ ] Complete prescription document assembled with background, fix prompts, execution order,
   constraints, and acceptance criteria
+- [ ] Provisional findings include verification that resolves or contains the recorded uncertainty

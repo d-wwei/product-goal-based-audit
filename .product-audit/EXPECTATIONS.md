@@ -3,8 +3,8 @@
 **Project Type**: skill-workflow
 **Secondary Types**: spec-doc, architecture-doc, test-plan
 **Date**: 2026-05-28
-**Version**: 1.0
-**Total Expectations**: 15
+**Version**: 1.1
+**Total Expectations**: 21
 **Audit Goal**: self-optimization
 **Active Audit Roles**: Product/Requirements, Architecture, Engineering, Test Strategy, Documentation/DX, AI Behavior
 
@@ -23,6 +23,10 @@ Duplicate Review Targets:
 - E-301 Gate rules do not contradict phase priority rules
 - E-302 Coverage gate cannot be bypassed by INFO stubs
 - E-303 Audit artifact location is explicit and resumable
+- E-601 Commitment confirmation gate is implemented
+- E-602 Audit-of-audit is implemented
+- E-603 Adversarial benchmark suite is implemented
+- E-606 CI regression guard is implemented
 Execution Mode: sequential independent passes
 
 ---
@@ -282,6 +286,108 @@ Execution Mode: sequential independent passes
   - causal_upstream: [E-301, E-302, E-303, E-304, E-305]
   - causal_downstream: N/A
 
+### E-601: Commitment Confirmation Gate Is Implemented
+
+- **Expectation**: The workflow implements commitment candidate mining, claim classification, mining self-review, user confirmation, provisional mode, and expectation traceability to commitment IDs.
+- **Measurement**: Inspect `SKILL.md`, `phases/phase-1-mine.md`, `references/expectation-template.md`, `gates/gate-checklist.md`, and `references/commitment-confirmation.md`.
+- **Threshold**:
+  - PASS: All required commitment confirmation markers are present and wired through Phase 1, the template, gates, and router.
+  - WARN: Confirmation is documented but one downstream traceability marker is weak.
+  - FAIL: Final expectations can be trusted without confirmed commitments or visible provisional status.
+- **Severity**: CRITICAL
+- **Metric Type**: snapshot
+- **Deep Dive Metadata**:
+  - distribution_query: Commitment confirmation markers by workflow file.
+  - trend_query: N/A, current workflow contract.
+  - ratio_check: Required confirmation controls present vs required controls total.
+  - causal_upstream: [E-101]
+  - causal_downstream: [E-602, E-604]
+
+### E-602: Audit-Of-Audit Is Implemented
+
+- **Expectation**: The workflow implements commitment mining self-review, audit script self-review, audit result self-review, bounded recursion, trusted/provisional/blocked status, and deep-dive escalation for weak-evidence PASS results.
+- **Measurement**: Inspect `phases/phase-1-mine.md` through `phases/phase-7-verify.md`, `references/audit-of-audit.md`, `gates/gate-checklist.md`, and `references/report-templates.md`.
+- **Threshold**:
+  - PASS: All three self-review layers and their status/recursion gates are wired through the lifecycle.
+  - WARN: One downstream phase references self-review status but lacks detail.
+  - FAIL: Script or result reports can be trusted without audit-of-audit review.
+- **Severity**: CRITICAL
+- **Metric Type**: snapshot
+- **Deep Dive Metadata**:
+  - distribution_query: Audit-of-audit markers by phase.
+  - trend_query: N/A, current workflow contract.
+  - ratio_check: Implemented self-review layers vs three required layers.
+  - causal_upstream: [E-601]
+  - causal_downstream: [E-604, E-605]
+
+### E-603: Adversarial Benchmark Runner Proves The Suite Has Not Regressed
+
+- **Expectation**: The repository contains the 12 required adversarial benchmark cases, a benchmark runner, suite expected-results file, latest benchmark report, and a reference explaining scoring and release blockers.
+- **Measurement**: Run `benchmarks/adversarial/run-benchmarks.sh`, inspect `.product-audit/benchmark-runs/`, `benchmarks/adversarial/EXPECTED_RESULTS.md`, and `references/adversarial-self-audit-benchmarks.md`.
+- **Threshold**:
+  - PASS: Runner exits 0 and latest report shows 12/12 PASS, 4/4 CRITICAL cases passing, 0 release blockers, and trusted run.
+  - WARN: Runner exists and all cases exist, but latest report has non-blocking WARN cases while readiness remains >=90%.
+  - FAIL: Runner is missing, exits non-zero, any CRITICAL benchmark fails, readiness is below 90%, or any required case is missing.
+- **Severity**: CRITICAL
+- **Metric Type**: snapshot
+- **Deep Dive Metadata**:
+  - distribution_query: Benchmark cases by failure mode and result.
+  - trend_query: Compare `.product-audit/benchmark-runs/benchmark-*.md` reports.
+  - ratio_check: Passing cases vs 12 required cases.
+  - causal_upstream: [E-602]
+  - causal_downstream: [E-605]
+
+### E-604: Upgrade Specs And Spec-Review Audit Are Chinese And Passing
+
+- **Expectation**: The three upgrade specs are written in Chinese, and the spec-review audit package validates them with 12/12 passing expectations.
+- **Measurement**: Inspect `docs/specs/*.md`, `.product-audit/spec-review/EXPECTATIONS.md`, `.product-audit/spec-review/audit.sh`, and the latest spec-review report.
+- **Threshold**:
+  - PASS: Chinese headings are present in all three specs; spec-review script exists, is executable, and the latest report shows 12/12 PASS.
+  - WARN: Specs are Chinese but no current report is present.
+  - FAIL: Specs remain English-only, spec-review is missing, or latest spec-review report has failures.
+- **Severity**: HIGH
+- **Metric Type**: snapshot
+- **Deep Dive Metadata**:
+  - distribution_query: Spec language and review status by artifact.
+  - trend_query: Compare latest spec-review reports.
+  - ratio_check: Passing spec-review expectations vs 12.
+  - causal_upstream: [E-601, E-602, E-603]
+  - causal_downstream: [E-605]
+
+### E-605: Public Documentation Surfaces The Implemented Upgrades
+
+- **Expectation**: `SKILL.md`, `README.md`, and `README.zh.md` describe commitment confirmation, audit-of-audit, adversarial benchmarks, and trusted/provisional/blocked audit status.
+- **Measurement**: Search public docs for upgrade markers and stale contradictions.
+- **Threshold**:
+  - PASS: All three public docs describe the new capabilities and status model.
+  - WARN: One README lacks a secondary detail but does not contradict the workflow.
+  - FAIL: Public docs omit or contradict the implemented upgrade workflow.
+- **Severity**: HIGH
+- **Metric Type**: snapshot
+- **Deep Dive Metadata**:
+  - distribution_query: Upgrade markers by public doc.
+  - trend_query: N/A, current docs.
+  - ratio_check: Public docs with upgrade markers vs required public docs.
+  - causal_upstream: [E-601, E-602, E-603, E-604]
+  - causal_downstream: N/A
+
+### E-606: CI Regression Guard Runs The Audit Suite
+
+- **Expectation**: GitHub Actions runs the adversarial benchmark runner, Chinese spec-review audit, and full workflow self-audit on push and pull request, then preserves generated reports as CI artifacts.
+- **Measurement**: Inspect `.github/workflows/audit-regression.yml` for triggers, dependencies, syntax checks, all three audit commands, and report artifact upload.
+- **Threshold**:
+  - PASS: Workflow exists and includes push/PR triggers, zsh/ripgrep dependencies, syntax checks, benchmark runner, spec-review audit, root self-audit, and artifact upload.
+  - WARN: Workflow runs the three core checks but misses a secondary guard such as artifact upload or explicit syntax checks.
+  - FAIL: Workflow is missing or does not run all three core regression checks.
+- **Severity**: HIGH
+- **Metric Type**: snapshot
+- **Deep Dive Metadata**:
+  - distribution_query: CI guard coverage by required command.
+  - trend_query: Compare GitHub Actions run history when available.
+  - ratio_check: Required CI regression checks present vs total required checks.
+  - causal_upstream: [E-603, E-604, E-605]
+  - causal_downstream: N/A
+
 ---
 
 ## Coverage Manifest
@@ -301,9 +407,15 @@ Execution Mode: sequential independent passes
 | 11 | README.md / README.zh.md | License claim | License section | E-403 | Covered |
 | 12 | all markdown | Mechanical health | formatting | E-501 | Covered |
 | 13 | .product-audit | Self-audit reproducibility | audit artifacts | E-502 | Covered |
+| 14 | docs/specs/commitment-confirmation-gate.md | Commitment confirmation gate | full spec | E-601 | Covered |
+| 15 | docs/specs/audit-of-audit.md | Audit-of-audit self-review | full spec | E-602 | Covered |
+| 16 | docs/specs/adversarial-self-audit-benchmarks.md | Adversarial benchmark suite | full spec | E-603 | Covered |
+| 17 | .product-audit/spec-review | Chinese spec-review audit package | spec-review artifacts | E-604 | Covered |
+| 18 | SKILL.md / README.md / README.zh.md | Public docs describe implemented upgrades | upgrade docs | E-605 | Covered |
+| 19 | .github/workflows/audit-regression.yml | CI runs benchmark and self-audit regression suite | workflow | E-606 | Covered |
 
 ### Summary
 
-- Total goals extracted: 13
-- Goals with expectations: 13 (100%)
+- Total goals extracted: 19
+- Goals with expectations: 19 (100%)
 - Goals not covered: 0

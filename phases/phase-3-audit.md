@@ -11,6 +11,8 @@ assessment with actionable structure.
 
 - `{audit_dir}/audit.sh` (or equivalent, output of Phase 2)
 - `{audit_dir}/EXPECTATIONS.md` (output of Phase 1)
+- `{audit_dir}/AUDIT_SCRIPT_REVIEW.md` and `{audit_dir}/state.md` (Phase 2 audit-of-audit handoff)
+- `references/audit-of-audit.md` (result review, report status, recursion limits)
 - `references/scoring-formula.md` (grade bands, CRITICAL blocker rule, display format)
 - `references/report-templates.md` (required report sections)
 - `references/expert-role-taxonomy.md` (active role packets from Phase 1)
@@ -27,7 +29,17 @@ Before executing the audit script, verify all prerequisites:
    test -x "{audit_dir}/audit.sh" || { echo "ABORT: Audit script not found or not executable"; exit 1; }
    ```
 
-2. **EXPECTATIONS.md hash verification** (tamper detection):
+2. **Audit script self-review status**:
+   - Load `{audit_dir}/AUDIT_SCRIPT_REVIEW.md` and `{audit_dir}/state.md`.
+   - If `script_review.status = blocked`, do not run a trusted audit. Return to
+     Phase 2 and fix the instrumentation.
+   - If `script_review.status = provisional`, the run may proceed only as a
+     provisional audit. Record that the resulting report cannot drive diagnosis
+     or prescriptions without explicit user acknowledgement.
+   - If the review artifact is missing, treat the script as `blocked` until the
+     Phase 2 audit script self-review is performed.
+
+3. **EXPECTATIONS.md hash verification** (tamper detection):
    ```bash
    expected_hash=$(grep 'EXPECTATIONS_HASH:' "{audit_dir}/audit.sh" | awk '{print $NF}')
    current_hash="sha256:$(sha256sum "{audit_dir}/EXPECTATIONS.md" | awk '{print $1}')"
@@ -42,15 +54,15 @@ Before executing the audit script, verify all prerequisites:
    fi
    ```
 
-3. **Reports directory**:
+4. **Reports directory**:
    ```bash
    mkdir -p "{audit_dir}/reports"
    ```
 
-4. **First-run detection**: Check if any previous reports exist in `{audit_dir}/reports/`.
+5. **First-run detection**: Check if any previous reports exist in `{audit_dir}/reports/`.
    If this is a re-run, note the previous report path for potential comparison in Phase 7.
 
-5. **Prerequisite tools**: Run a quick check that the tools required by the script
+6. **Prerequisite tools**: Run a quick check that the tools required by the script
    are available (the script's dry-run does this, but a fast pre-flight avoids
    a full dry-run on every audit execution).
 
@@ -212,11 +224,69 @@ Create an integrated risk list ordered by:
 Do not let expert panel findings silently rewrite script results. Instead:
 - If a role finds that a PASS expectation is unhealthy, mark it for Phase 4
   deep dive as "Surface PASS, Expert Concern."
+- If a PASS has weak, stale, indirect, missing, or single-source evidence, mark
+  it for Phase 4 as "Surface PASS, Deep Concern" even when no role raised it.
 - If a role challenges severity, record the disagreement and adjudication.
 - If a role identifies a missing expectation, add it to the coverage gap list
   and return to Phase 1 or Phase 2 if the gap affects scoring.
+- If a role finding is `unsupported`, keep it in the evidence gap list but do
+  not let it drive score, diagnosis, or recommendations until corroborated.
 
-### Step 8: Present Results to User
+### Step 8: Audit Result Self-Review
+
+Before the report can drive diagnosis or prescriptions, create
+`{audit_dir}/AUDIT_RESULT_REVIEW.md`. Use `references/audit-of-audit.md` for
+status definitions and recursion limits.
+
+Review questions:
+- Does every expectation from `EXPECTATIONS.md` appear exactly once in the
+  results table or documented non-scorable list?
+- Do executive summary totals match the raw result records?
+- Can score, raw grade, effective grade, and CRITICAL blocker status be
+  independently recalculated from the result table?
+- Is the CRITICAL blocker rule correctly applied after conditional severities
+  are resolved?
+- Does every WARN, FAIL, INFO, expert finding, and recommendation cite evidence?
+- Are expert findings classified as `confirmed`, `complemented`, `conflicted`,
+  `unique`, or `unsupported`?
+- Are PASS results with weak evidence added to the Phase 4 deep-dive candidates?
+- Do recommended actions correspond to real FAIL, WARN, weak evidence PASS, or
+  unresolved evidence gaps?
+- Does the report clearly label confirmed findings separately from provisional
+  or unsupported findings?
+
+Required review sections:
+- Consistency check: expectation count, result count, duplicate/missing IDs,
+  summary totals, and raw-result source.
+- Independent recomputation: earned points, possible points, score, raw grade,
+  effective grade, and CRITICAL blocker state.
+- Evidence sufficiency: unsupported conclusions, weak PASS evidence, and stale
+  or inaccessible sources.
+- Expert cross-validation: confirmed, complemented, conflicted, unique, and
+  unsupported findings plus adjudication.
+- Recommendation traceability: each recommendation mapped to a result or
+  evidence gap.
+- Unresolved risks and final `latest_report_status`: `trusted`, `provisional`,
+  or `blocked`.
+
+Failure handling:
+- Score, grade, CRITICAL blocker, or summary inconsistency: fix report
+  generation before using the grade.
+- Missing expectation results: return to Phase 2 instrumentation.
+- Unsupported grade-changing conclusion: mark the report `blocked`.
+- Weak evidence PASS: mark report `provisional` unless the weak evidence cannot
+  affect grade, CRITICAL status, scope, or recommendations; always send it to
+  Phase 4.
+- Expert conflict affecting severity, scope, or fix priority: record the
+  adjudication before Phase 5.
+- Run one result-review round by default. Run a second round only for
+  grade-changing, CRITICAL, scope-changing, scoring, coverage, or trust-status
+  issues. Stop after two rounds unless the user explicitly authorizes more.
+
+Update `{audit_dir}/state.md` with `result_review.status`, `rounds`, report path,
+weak-evidence PASS candidates, open issues, and `latest_report_status`.
+
+### Step 9: Present Results to User
 
 Display a structured summary:
 
@@ -225,6 +295,7 @@ Display a structured summary:
 
 **Date**: {YYYY-MM-DD}
 **Score**: {score}% | **Grade**: {effective_grade}
+**Audit Report Status**: {trusted | provisional | blocked}
 {blocker_note if any}
 
 ### Summary
@@ -247,6 +318,9 @@ Display a structured summary:
 ### Expert Panel Summary
 {active roles, confirmed findings, conflicts, unsupported claims, open evidence gaps}
 
+### Audit-of-Audit Summary
+{script review status, result review status, weak-evidence PASS count, unresolved risks}
+
 ### Top Recommendations
 {top 3-5 recommendations from the report, ordered by severity weight}
 ```
@@ -257,8 +331,8 @@ Then ask the user:
 2. **Next steps**:
    - Proceed to **Phase 4 (Deep Dive)** to analyze distributions, trends, and causality
      beyond surface PASS/FAIL?
-   - Proceed directly to **Phase 5 (Diagnose)** if failures are obvious and you want
-     root cause analysis?
+   - Proceed directly to **Phase 5 (Diagnose)** only if the report is `trusted`,
+     or if the user explicitly accepts a `provisional` report's recorded risks.
    - **Re-run** with different parameters or after making quick fixes?
    - **Stop here** if the audit grade is satisfactory?
 
@@ -279,10 +353,16 @@ The report file following `references/report-templates.md` format, containing:
 
 Raw script output log for debugging and traceability.
 
+**Audit-of-audit**:
+- `{audit_dir}/AUDIT_RESULT_REVIEW.md`
+- `{audit_dir}/state.md` updated with `result_review.status`,
+  `latest_report_status`, weak-evidence PASS candidates, and open issues
+
 ## Gate 3 Exit Checklist
 
 All items must pass before proceeding to Phase 4 or later phases.
 
+- [ ] Phase 2 script self-review exists and is not `blocked`
 - [ ] Audit script executed without infrastructure errors (exit code 0)
 - [ ] Report file generated at `{audit_dir}/reports/audit-{date}.md`
 - [ ] Report contains all required sections per `references/report-templates.md`
@@ -296,4 +376,10 @@ All items must pass before proceeding to Phase 4 or later phases.
 - [ ] Conditional severities evaluated (resolved or flagged as unevaluated)
 - [ ] Conditional severity adjustments reflected in final score calculation
 - [ ] EXPECTATIONS.md hash check passed (or user acknowledged mismatch)
+- [ ] `{audit_dir}/AUDIT_RESULT_REVIEW.md` produced and recorded in `state.md`
+- [ ] Report totals, score, grade, and CRITICAL blocker status independently recomputed
+- [ ] Every unsupported or weak-evidence conclusion marked provisional or sent to Phase 4
+- [ ] `latest_report_status` is `trusted`, or `provisional` with explicit acknowledgement before Phase 5/6
+- [ ] No `blocked` report is used to drive diagnosis or prescriptions
+- [ ] Audit-of-audit recursion limit respected (maximum two rounds unless explicitly overridden)
 - [ ] User informed of results and asked about next steps

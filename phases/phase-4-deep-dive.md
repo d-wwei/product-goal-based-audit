@@ -13,12 +13,28 @@ high-value findings that justify this entire skill's existence.
 ## Inputs
 
 - Scored audit report from Phase 3 (all expectation results: PASS/WARN/FAIL)
+- `{audit_dir}/AUDIT_RESULT_REVIEW.md` and `{audit_dir}/state.md`
 - EXPECTATIONS.md with Deep Dive Metadata per expectation
 - Phase 3 expert finding matrix and disagreement ledger, if present
+- `references/audit-of-audit.md` (weak-evidence PASS handling and report status)
 - `references/deep-dive-framework.md` (5-check framework)
 - `references/multi-agent-orchestration.md` (duplicate review and disagreement handling)
 
 ## Steps
+
+### Step 0: Check Report Trust Status
+
+Load `references/audit-of-audit.md`, `{audit_dir}/state.md`, and
+`{audit_dir}/AUDIT_RESULT_REVIEW.md`.
+
+- If `latest_report_status = blocked`, do not perform a normal deep dive. First
+  resolve the blocking report, script, hash, score, or expectation coverage
+  issue in Phase 2 or Phase 3.
+- If `latest_report_status = provisional`, deep dive may proceed only to
+  reduce or explain the recorded uncertainty. Carry the provisional status
+  forward until the evidence gap is resolved or explicitly accepted by the user.
+- If `weak_evidence_pass` contains entries, they are mandatory deep-dive
+  candidates even if their surface result is PASS and their threshold was met.
 
 ### Step 1: Load Framework
 
@@ -27,16 +43,20 @@ and query patterns by project type. Do not proceed without reading it.
 
 ### Step 2: Prioritize Expectations for Deep Dive
 
-Sort expectations into two groups, in this order:
+Sort expectations into groups, in this order:
 
-1. **PASS expectations with Deep Dive Metadata** — analyze these first.
+1. **Weak-evidence PASS expectations from Audit Result Self-Review** — analyze
+   these first. They passed the surface check but the evidence was missing,
+   stale, indirect, single-source, or otherwise too weak to trust.
+
+2. **PASS expectations with Deep Dive Metadata** — analyze these next.
    These are the dangerous ones: they passed the threshold check, so no alarm fired,
    but the data underneath may be rotten.
 
-2. **FAIL/WARN expectations with Deep Dive Metadata** — analyze second.
+3. **FAIL/WARN expectations with Deep Dive Metadata** — analyze third.
    These already have a visible problem, but deep dive reveals root cause and severity.
 
-3. **Expert concerns and disagreements** — analyze third unless they involve
+4. **Expert concerns and disagreements** — analyze fourth unless they involve
    CRITICAL expectations, in which case analyze them with the first group.
 
 Skip expectations without Deep Dive Metadata only when no role raised a concern.
@@ -157,6 +177,8 @@ Sort all deep dive results into two categories:
 
 Expectations that passed the threshold check but show problems on deep analysis.
 These are the highest-value findings — they would be invisible without this phase.
+Include every weak-evidence PASS from `AUDIT_RESULT_REVIEW.md` unless the deep
+dive produces stronger evidence and explicitly clears it.
 
 Format:
 ```
@@ -196,6 +218,20 @@ E-{id}: {Name}
   Confidence: high | medium | low
 ```
 
+#### Category D: Weak PASS Cleared or Still Provisional
+
+For each weak-evidence PASS candidate, record whether the deep dive confirmed
+the PASS, converted it into a Surface PASS Deep Concern, or left it provisional.
+
+Format:
+```
+E-{id}: {Name} — PASS (surface)
+  Weak evidence source: {from AUDIT_RESULT_REVIEW.md}
+  Deep dive evidence: {query/path/result}
+  Decision: cleared | deep_concern | still_provisional
+  Status impact: {trusted/provisional/blocked and why}
+```
+
 ### Step 5: Present Findings
 
 Show the deep dive results to the user. Structure the presentation as:
@@ -208,11 +244,21 @@ Show the deep dive results to the user. Structure the presentation as:
 
 3. **Expert disagreement ledger** — show conflicts, adjudication, and confidence.
 
-4. **Expectations with no deep dive concerns** — brief list for completeness.
+4. **Weak PASS resolution** — list weak-evidence PASS items cleared, converted
+   to Deep Concern, or left provisional.
 
-5. **Overall assessment**: Does the deep dive change the effective picture?
+5. **Expectations with no deep dive concerns** — brief list for completeness.
+
+6. **Overall assessment**: Does the deep dive change the effective picture?
    Example: "Surface score is B (82%). After deep dive, 4 of 12 PASS expectations
    show structural concerns. Effective health is closer to C."
+
+Update `{audit_dir}/state.md` after presentation:
+- Remove weak-evidence PASS items that were cleared with strong evidence.
+- Keep unresolved weak-evidence PASS items under `result_review.weak_evidence_pass`.
+- If deep dive discovers a false PASS, unsupported recommendation, missing
+  expectation, or grade-changing evidence gap, set `latest_report_status` to
+  `provisional` or `blocked` according to `references/audit-of-audit.md`.
 
 ## Output Artifacts
 
@@ -221,14 +267,21 @@ Show the deep dive results to the user. Structure the presentation as:
 3. **"Surface PASS, Deep Concern" summary** — the headline finding list
 4. **Causal chain map** — text-based graph of root causes and downstream symptoms
 5. **Expert disagreement ledger** — conflicts and adjudication from role passes
+6. **Weak PASS resolution log** — cleared, deep concern, or still provisional
+7. **Updated `{audit_dir}/state.md`** — current report status and remaining audit-of-audit risks
 
 ## Gate 4 Exit Checklist
 
 - [ ] `references/deep-dive-framework.md` was read before starting
+- [ ] `references/audit-of-audit.md`, `AUDIT_RESULT_REVIEW.md`, and `state.md` were checked
+- [ ] No `blocked` report was used for normal deep dive
+- [ ] Weak-evidence PASS candidates from result review were analyzed before ordinary PASS items
 - [ ] PASS expectations analyzed before FAIL expectations
 - [ ] Deep dive performed on ALL expectations with Deep Dive Metadata
 - [ ] At least one check (distribution/trend/ratio/status/causal) executed per expectation
 - [ ] "Surface PASS, Deep Concern" findings listed as a separate category
+- [ ] Weak PASS items were cleared, converted to Deep Concern, or left explicitly provisional
 - [ ] Causal chains documented where causal_upstream/causal_downstream metadata exists
 - [ ] Findings that contradict surface scores are explicitly highlighted to user
 - [ ] No expectation with Deep Dive Metadata was skipped without documented reason
+- [ ] `state.md` updated when deep dive changes report trust status or open audit-of-audit issues
